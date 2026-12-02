@@ -3,16 +3,14 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>MGMI · Demo integritas stok</title>
+		<title>MGMI — Backend Prototype</title>
 		<link rel="stylesheet" href="/styles.css" />
 		<script type="module" src="/app.js"></script>
 	</head>
 	<body>
 		<main>
 			<header>
-				<p class="eyebrow">MGMI / BACKEND PROTOTYPE</p>
-				<h1>Integritas stok, dalam aksi.</h1>
-				<p>Verifikasi produk, uji perebutan stok, dan kirim ulang penjualan offline.</p>
+				<h1>MGMI — Backend Prototype</h1>
 			</header>
 			<section class="access" aria-labelledby="access-title">
 				<div>
@@ -32,7 +30,7 @@
 			<div class="panels">
 				<section aria-labelledby="verify-title">
 					<p class="eyebrow">01 / ANTI-COUNTERFEIT</p>
-					<h2 id="verify-title">Verifikasi serial</h2>
+					<h2 id="verify-title">Verifikasi Serial</h2>
 					<p>
 						Masukkan serial dari seed. Produk yang sudah terjual hanya bisa diklaim sekali.
 					</p>
@@ -56,18 +54,20 @@
 								<option>MAKASSAR</option>
 							</select></label
 						>
-						<button>Verify serial</button>
+						<button>Verifikasi Serial</button>
 					</form>
 					<div id="verify-result-summary" class="result-summary" role="status" aria-live="polite">Belum ada scan.</div>
-					<details class="result-detail"><summary>Detail hasil</summary><pre id="verify-result">
+					<div class="panel-details">
+						<details class="result-detail"><summary>Detail hasil</summary><pre id="verify-result">
 Belum ada scan.</pre></details>
-					<p class="note">
-						Kelayakan klaim tidak menerbitkan poin loyalty.
-					</p>
+						<p class="note">
+							Kelayakan klaim tidak menerbitkan poin loyalty.
+						</p>
+					</div>
 				</section>
 				<section aria-labelledby="race-title">
 					<p class="eyebrow">02 / CONCURRENCY</p>
-					<h2 id="race-title">Satu stok, sepuluh order</h2>
+					<h2 id="race-title">Uji Konkurensi Stok</h2>
 					<p>
 						<span class="chip">DEMO_RACE</span> Mulai dengan 1 available, 0 reserved, 0 quarantine.
 					</p>
@@ -77,19 +77,21 @@ Belum ada scan.</pre></details>
 								<option>SKU-DEMO-001</option>
 							</select></label
 						>
-						<button>Tembak 10 order bersamaan</button>
+						<button>Jalankan 10 Order Paralel</button>
 					</form>
 					<div id="race-result-summary" class="result-summary" role="status" aria-live="polite">Target: 1 sukses · 9 OUT_OF_STOCK</div>
-					<details class="result-detail"><summary>Detail hasil</summary><pre id="race-result">
+					<div class="panel-details">
+						<details class="result-detail"><summary>Detail hasil</summary><pre id="race-result">
 Target: 1 sukses, 9 OUT_OF_STOCK; available 0 / reserved 1.</pre></details>
-					<button id="cancel-race" class="secondary" disabled>
-						Batalkan order pemenang
-					</button>
-					<div class="note">Batalkan pemenang sebelum mengulang. <details class="help"><summary>Setelah reload?</summary><p>Batalkan ID order melalui API, atau tunggu TTL lalu jalankan job expiry. Seed tidak mereset stok.</p></details></div>
+						<button id="cancel-race" class="secondary" disabled>
+							Batalkan order pemenang
+						</button>
+						<div class="note">Batalkan pemenang sebelum mengulang. <details class="help"><summary>Setelah reload?</summary><p>Batalkan ID order melalui API, atau tunggu TTL lalu jalankan job expiry. Seed tidak mereset stok.</p></details></div>
+					</div>
 				</section>
 				<section aria-labelledby="pos-title">
 					<p class="eyebrow">03 / IDEMPOTENCY</p>
-					<h2 id="pos-title">Satu penjualan, dua pengiriman</h2>
+					<h2 id="pos-title">Sinkronisasi POS</h2>
 					<p>
 						<span class="chip">DEMO_POS</span> Stok awal 10 unit. Satu transaksi menjual 1 unit.
 					</p>
@@ -100,15 +102,17 @@ Target: 1 sukses, 9 OUT_OF_STOCK; available 0 / reserved 1.</pre></details>
 								placeholder="Salin serial DEMO_POS dari seed"
 								autocomplete="off"
 						/></label>
-						<button>Kirim batch yang sama 2x</button>
+						<button>Kirim Transaksi Dua Kali</button>
 					</form>
 					<div id="pos-result-summary" class="result-summary" role="status" aria-live="polite">Target: ACCEPTED → DUPLICATE</div>
-					<details class="result-detail"><summary>Detail hasil</summary><pre id="pos-result">
+					<div class="panel-details">
+						<details class="result-detail"><summary>Detail hasil</summary><pre id="pos-result">
 Target: ACCEPTED lalu DUPLICATE; stok berkurang sekali.</pre></details>
-					<button id="new-pos" class="secondary">Siapkan transaksi baru</button>
-					<p class="note">
-						Klik ulang untuk replay. Transaksi baru menjual satu unit lagi.
-					</p>
+						<button id="new-pos" class="secondary">Siapkan transaksi baru</button>
+						<p class="note">
+							Klik ulang untuk replay. Transaksi baru menjual satu unit lagi.
+						</p>
+					</div>
 				</section>
 			</div>
 			<section class="command" aria-labelledby="command-title">

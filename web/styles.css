@@ -39,17 +39,22 @@ footer { color: #50656a; font-size: .8rem; padding-top: 22px; }
 main { max-width: 1440px; }
 header { max-width: 840px; margin-bottom: 32px; }
 header h1 { margin-bottom: 14px; }
-header > p:last-child { color: #526773; font-size: 1.05rem; }
 section { border-color: #dbe5e9; border-radius: 18px; box-shadow: 0 5px 22px #17374606; }
 .access { padding: 20px 24px; background: #e5eef1; box-shadow: none; }
 .access h2 { font-size: 1rem; margin-bottom: 4px; }
 .access p, .access label { margin-bottom: 0; }
-.panels { gap: 22px; margin: 24px 0 32px; }
-.panels > section { display: flex; flex-direction: column; border-top: 4px solid #287e78; }
+.panels { column-gap: 22px; row-gap: 14px; margin: 24px 0 32px; }
+/* Shared rows keep controls aligned independently of response/detail height. */
+.panels > section { display: grid; grid-template-rows: subgrid; grid-row: span 8; border-top: 4px solid #287e78; }
 .panels > section:nth-child(2) { border-top-color: #4f66ad; }
 .panels > section:nth-child(3) { border-top-color: #ba8436; }
-.panels > section > p:not(.eyebrow):not(.note) { color: #526773; min-height: 76px; }
-.panels form { margin-top: auto; }
+.panels > section > .eyebrow, .panels > section > h2, .panels > section > p { margin: 0; }
+.panels > section > p:not(.eyebrow) { color: #526773; }
+.panels form { display: grid; grid-template-rows: subgrid; grid-row: span 3; margin: 0; }
+.panels form > label { margin: 0; grid-row: 1; }
+.panels form > label:nth-of-type(2) { grid-row: 2; }
+.panels form > button { grid-row: 3; }
+.panels .result-summary { margin: 0; }
 .eyebrow { margin-bottom: 12px; }
 .chip, code { background: #e8eef3; color: #31516b; border-radius: 5px; padding: 2px 6px; font-size: .82em; }
 .result-summary { background: #edf4f7; border: 1px solid #dce8ee; border-radius: 10px; padding: 14px; margin: 18px 0 10px; min-height: 86px; font-size: .9rem; overflow-wrap: anywhere; }
@@ -71,4 +76,12 @@ tbody tr:hover { background: #edf6f3; }
 td .badge { margin: 0; }
 button { transition: background-color .15s; }
 button.secondary:hover { background: #eaf5ef; }
-@media (max-width: 1000px) { .panels > section > p:not(.eyebrow):not(.note) { min-height: 0; } }
+@media (max-width: 1000px) {
+  .panels { row-gap: 22px; }
+  .panels > section { display: block; grid-row: auto; }
+  .panels > section > .eyebrow, .panels > section > h2 { margin-bottom: 12px; }
+  .panels > section > p { margin-bottom: 16px; }
+  .panels form { grid-template-rows: none; grid-row: auto; gap: 14px; }
+  .panels form > label, .panels form > label:nth-of-type(2), .panels form > button { grid-row: auto; }
+  .panels .result-summary { margin: 18px 0 10px; }
+}
