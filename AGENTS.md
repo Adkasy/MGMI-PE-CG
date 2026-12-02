@@ -4,7 +4,7 @@ Rules of engagement for any coding agent (Codex) working in this repo. These rul
 
 ## 0. What this project is
 
-A take-home technical assignment for **mGanik Group (MGMI) - Product Engineer, Consumer Goods**.
+A take-home technical assignment for **MGMI - Product Engineer, Consumer Goods**.
 It is a **backend prototype** (API + PostgreSQL) that tracks a product from the factory line to the end consumer: serialized hologram/QR units, anti-counterfeit verification, omnichannel stock without overselling, and an offline-first POS sync endpoint.
 
 The assignment is graded on **data integrity, concurrency correctness, and product thinking**, not on UI polish or syntax. Correctness of the critical SQL matters more than feature count.
@@ -116,6 +116,8 @@ These are non-negotiable. Violating them defeats the purpose of the assignment.
 - `ARCHITECTURE.md` is drafted by you **only when the owner asks** (after M5), strictly from the real code and schema, with a Mermaid diagram. The owner reviews it.
 - Keep `README.md` current: setup steps, env vars, how to run tests, how to run the demo. The README must explain **two ways** to get Postgres (local install with two empty databases `mgmi` and `mgmi_test`, or `docker compose up -d`). After that, a reviewer must be able to run `npm i`, `npm run migrate`, `npm test`, `npm run dev` with zero other steps.
 - Append non-trivial choices to `DECISIONS.md` (what / why / rejected alternative).
+- For any new or revised visual diagram, use the `diagram-design` skill from https://github.com/cathrynlavery/diagram-design. Read its `SKILL.md` and relevant type/resources before drawing. If unavailable, report that instead of silently substituting another workflow. The owner has approved the default palette for this project; keep self-contained HTML with inline SVG and system-font fallbacks in `docs/diagrams/`, with standalone SVG when requested. Preserve the required Mermaid diagrams in `ARCHITECTURE.md`. Do not add application dependencies for diagram authoring.
+- Use **MGMI** as the company/project label in repository text, demo product names, diagrams, and PR descriptions. Do not expand it to the company's real name. This repository is also intended for a portfolio.
 
 ## 8. Do not
 

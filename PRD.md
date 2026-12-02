@@ -5,7 +5,7 @@
 
 ## 1. Konteks & tujuan
 
-mGanik Group (MGMI) memproduksi dan mendistribusikan produk functional nutrition bernilai tinggi lewat banyak jalur: D2C online, marketplace, distributor, jaringan retail modern (Indomaret), dan toko fisik sendiri (POS Ownstore). Masalah operasional: kebocoran wilayah distribusi (gray-market), fraud poin loyalty dari scan kemasan, atribusi marketing ke penjualan fisik, dan kasir POS yang harus tetap jalan saat internet padam.
+MGMI memproduksi dan mendistribusikan produk functional nutrition bernilai tinggi lewat banyak jalur: D2C online, marketplace, distributor, jaringan retail modern (Indomaret), dan toko fisik sendiri (POS Ownstore). Masalah operasional: kebocoran wilayah distribusi (gray-market), fraud poin loyalty dari scan kemasan, atribusi marketing ke penjualan fisik, dan kasir POS yang harus tetap jalan saat internet padam.
 
 **Tujuan prototype:** membangun fondasi backend yang mengawal aliran produk dan data dari lini produksi pabrik sampai ke tangan konsumen, dengan fokus pada **integritas data dan konkurensi**. Ini adalah bukti konsep, bukan produk jadi.
 
@@ -470,7 +470,7 @@ API_KEY=
 ## 10. Seed data (`npm run seed`, idempoten)
 
 - Distributor: `Surabaya Jaya` (SURABAYA), `Jakarta Prima` (JAKARTA), `Bandung Makmur` (BANDUNG).
-- Produk: `SKU-NUTRI-001` "mGanik Functional Blend 500g" (Rp450.000, safety buffer 2).
+- Produk: `SKU-NUTRI-001` "MGMI Functional Blend 500g" (Rp450.000, safety buffer 2).
 - Lokasi: `CENTRAL_WH` (WAREHOUSE, JAKARTA), `HUB_SBY` (HUB, SURABAYA), `STORE_JKT_01` (STORE, JAKARTA).
 - Batch `BATCH-DEMO-001`: 120 unit, 12 unit/karton, 5 karton/pallet (2 pallet), diterima ke `CENTRAL_WH`. Satu batch kecil terpisah (10 unit) diterima ke `STORE_JKT_01` untuk demo POS.
 - Pallet pertama dikirim ke `Surabaya Jaya`. Satu unit dari pallet itu di-test-buy dengan `foundRegion: JAKARTA` agar demo leak terlihat.

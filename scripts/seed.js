@@ -15,7 +15,7 @@ export async function seed(log = console.log) {
       ('00000000-0000-4000-8000-000000000003', 'Bandung Makmur', 'BANDUNG')
       ON CONFLICT (id) DO NOTHING`, [surabayaDistributorId]);
     await client.query(`INSERT INTO products (sku, name, price_idr, marketplace_safety_buffer)
-      VALUES ('SKU-NUTRI-001', 'mGanik Functional Blend 500g', 450000, 2) ON CONFLICT DO NOTHING`);
+      VALUES ('SKU-NUTRI-001', 'MGMI Functional Blend 500g', 450000, 2) ON CONFLICT DO NOTHING`);
     await client.query(`INSERT INTO products (sku, name, price_idr)
       VALUES ('SKU-DEMO-001', 'Isolated browser demo product', 450000) ON CONFLICT DO NOTHING`);
     await client.query(`INSERT INTO locations (code, name, type, region) VALUES

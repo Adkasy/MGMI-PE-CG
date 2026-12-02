@@ -1,6 +1,6 @@
 # MGMI Traceability Prototype
 
-Backend take-home assignment for mGanik Group: serialized products, safe omnichannel inventory, and offline POS reconciliation.
+Backend take-home assignment for MGMI: serialized products, safe omnichannel inventory, and offline POS reconciliation.
 
 Current milestone: **M5 — Minimal browser demo**. Inventory/orders, serial traceability, anti-counterfeit verification, offline POS sync, command-center summaries, and a vanilla browser demo are implemented.
 
@@ -108,7 +108,7 @@ For an inventory-only demo without seed, execute this fixture in psql or pgAdmin
 ```sql
 BEGIN;
 INSERT INTO products (sku, name, price_idr, marketplace_safety_buffer)
-VALUES ('SKU-NUTRI-001', 'mGanik Functional Blend 500g', 450000, 2)
+VALUES ('SKU-NUTRI-001', 'MGMI Functional Blend 500g', 450000, 2)
 ON CONFLICT DO NOTHING;
 INSERT INTO locations (code, name, type, region)
 VALUES ('CENTRAL_WH', 'Central warehouse', 'WAREHOUSE', 'JAKARTA')

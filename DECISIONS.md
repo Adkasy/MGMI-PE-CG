@@ -137,3 +137,9 @@
 - **What:** Disable Git text normalization only for PRODUCT_DEFENSE.md via .gitattributes, and verify the local, staged, and committed SHA-256 against the initial file. The owner explicitly authorized committing the existing document without edits.
 - **Why:** The owner's byte-for-byte preservation requirement includes its CRLF line endings; the normal Windows Git clean filter would otherwise store a different hash.
 - **Rejected alternative:** Editing the document or silently normalizing its line endings while claiming identical bytes.
+
+## Portfolio — Naming and future diagrams
+
+- **What:** Use MGMI in current repository text and the seeded demo product label. Put the standing diagram-design workflow and naming rule in AGENTS.md; keep the PRD's technical requirements unchanged.
+- **Why:** The owner wants a portfolio-safe display name and consistent use of the installed diagram skill for future diagram requests. AGENTS.md owns agent workflow; the PRD owns product requirements.
+- **Rejected alternative:** Repeating the real company name in public-facing project files or adding diagram tooling to application dependencies. Historical Git commits are not rewritten by this change. Existing seeded databases retain their previous product label because seed intentionally preserves existing records.
