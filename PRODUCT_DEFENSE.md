@@ -323,7 +323,7 @@ Validasi berikutnya: matikan aplikasi setelah transaksi lokal tersimpan, hilangk
 
 Prototype delapan jam memprioritaskan tiga alur wajib: verifikasi serial/anti-fraud, alokasi stok konkuren, dan mock rekonsiliasi POS. Kelengkapan desain produk tidak berarti seluruh solusi telah dikodekan. Batas implementasi dijelaskan per kasus; fitur di luar prototype dijelaskan sebagai usulan pengembangan.
 
-Batas interpretasi hasil: serial valid pasti barang asli; mismatch wilayah pasti distributor melanggar; kenaikan pasokan pasti akibat iklan dan pasti terjual. Demikian pula flag refund bukan refund selesai, dan loyaltyEligible bukan poin berhasil diberikan kepada pembeli sah.
+Klaim yang tidak boleh disimpulkan dari hasil: serial valid pasti barang asli; mismatch wilayah pasti distributor melanggar; kenaikan pasokan pasti akibat iklan dan pasti terjual. Demikian pula flag refund bukan refund selesai, dan loyaltyEligible bukan poin berhasil diberikan kepada pembeli sah.
 
 ### Urutan penerapan yang diusulkan
 
