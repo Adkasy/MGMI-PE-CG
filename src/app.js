@@ -4,6 +4,7 @@ import { errorMiddleware, NotFoundError } from './lib/errors.js';
 import { apiKeyMiddleware } from './middleware/apiKey.js';
 import { inventoryRouter } from './modules/inventory/routes.js';
 import { serialRouter } from './modules/serial/routes.js';
+import { posRouter } from './modules/pos-sync/routes.js';
 
 export function createApp({ apiKey = config.API_KEY } = {}) {
   const app = express();
@@ -13,6 +14,7 @@ export function createApp({ apiKey = config.API_KEY } = {}) {
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
   app.use(inventoryRouter);
   app.use(serialRouter);
+  app.use(posRouter);
   app.use((req, res, next) => next(new NotFoundError('Route not found.')));
   app.use(errorMiddleware);
   return app;
