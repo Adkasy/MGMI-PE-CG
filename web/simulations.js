@@ -40,6 +40,7 @@ export async function runPos(api, batch, onProgress) {
   const first = requireSuccess(await api('/pos/sync', { body: batch }));
   onProgress({ before, first });
   const second = requireSuccess(await api('/pos/sync', { body: batch }));
+  onProgress({ before, first, second });
   const after = await stock(api, demoSku, 'DEMO_POS');
   return { before, first, second, after };
 }

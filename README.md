@@ -73,6 +73,10 @@ Open [the browser demo](http://localhost:3000) or import the [Postman collection
 
 Load the operational tables to inspect stock, days of inventory, and distribution signals. For API-only review, follow the numbered [Postman walkthrough](docs/postman/README.md): it chains response IDs automatically and includes order/payment/fulfillment.
 
+For browser serial selection, expand **Data Serial Demo**, paste only the `{"demoSerials": [...]}` JSON block printed by `npm run seed`, and click **Baca Data Serial**. Each entry contains `location_code` and `serial`. **Gunakan Serial** is available only for DEMO_POS and fills both the verification and POS inputs without sending a request. Select **Siapkan transaksi baru** before replacing a serial in an existing POS replay. Pasted data stays in page memory and does not represent current unit status; other locations are displayed for reference only.
+
+Results show labeled verification facts, race counts, POS delivery badges, and before/after stock tables. Expand **Detail** for request IDs or POS metadata, then **JSON mentah** for complete two-space-indented responses with syntax colors. Missing values remain unknown (`—`); partial POS responses remain visible if a later request fails. ACCEPTED may still contain serial issues, conflicts, or stock adjustments requiring investigation.
+
 Seed creates the main product with 60 available units at CENTRAL_WH and 10 at STORE_JKT_01 after a 60-unit distributor shipment. Browser fixtures use a separate SKU at DEMO_RACE (1 unit) and DEMO_POS (10 units). Seed also records one region-mismatch test-buy; this alone does not meet the five-unit threshold for a distributor flag.
 
 **Repeating demos:** seed preserves existing stock, reservations, and lifecycle state; it never resets the database. The race cancel button remembers only the current page's winner. After reload, cancel a saved order ID through the API, or wait for the reservation TTL and invoke the expiry job. POS repeats the same transaction until “Siapkan transaksi baru” or reload; a new transaction consumes another unit.
