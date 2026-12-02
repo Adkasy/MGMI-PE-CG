@@ -182,7 +182,7 @@ test('declared region overrides GPS; region alone never prevents a claim; trace 
   expect((await scanRows())).toHaveLength(22);
 });
 
-test.each([['JAKARTA', 'LEAK_CONFIRMED'], ['SURABAYA', 'NO_MISMATCH']])('test-buy %s gives %s with evidence', async (foundRegion, leakVerdict) => {
+test.each([['JAKARTA', 'REGION_MISMATCH'], ['SURABAYA', 'NO_MISMATCH']])('test-buy %s gives %s with evidence', async (foundRegion, leakVerdict) => {
   const { serial } = await fixture('DISTRIBUTED');
   const result = await request('/investigations/test-buy', { serial, foundRegion, marketplace: 'SHOPEE',
     observedPriceIdr: '9007199254740993', listingUrl: 'https://example.com/listing', note: 'Purchased sample.' });
@@ -298,7 +298,7 @@ test('seed creates the M2 demo and a second run has no stock, scan or history ef
     expect.objectContaining({ locationCode: 'CENTRAL_WH', available: 60, reserved: 0 }),
     expect.objectContaining({ locationCode: 'STORE_JKT_01', available: 10, reserved: 0 }),
   ]);
-  expect((await scanRows())[0]).toMatchObject({ result: 'LEAK_CONFIRMED', region: 'JAKARTA' });
+  expect((await scanRows())[0]).toMatchObject({ result: 'REGION_MISMATCH', region: 'JAKARTA' });
   await seed(() => {});
   expect(await seedSnapshot()).toEqual(before);
   expect(output.join('\n')).toContain('curl');

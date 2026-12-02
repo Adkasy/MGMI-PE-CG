@@ -29,9 +29,9 @@ export async function getDaysOfInventory(input) {
 
 export async function getDistributionAnomalies() {
   const distributors = (await repo.distributionScans()).map((row) => {
-    const mismatchRatio = row.totalGeolocatedScans === 0 ? 0 : row.mismatchedScans / row.totalGeolocatedScans;
+    const mismatchRatio = row.totalGeolocatedUnits === 0 ? 0 : row.mismatchedUnits / row.totalGeolocatedUnits;
     return { ...row, mismatchRatio,
-      flagged: row.totalGeolocatedScans >= config.LEAK_MIN_SAMPLE && mismatchRatio >= config.LEAK_RATIO_THRESHOLD };
+      flagged: row.totalGeolocatedUnits >= config.LEAK_MIN_SAMPLE && mismatchRatio >= config.LEAK_RATIO_THRESHOLD };
   });
   distributors.sort((a, b) => b.mismatchRatio - a.mismatchRatio || a.distributorId.localeCompare(b.distributorId));
   return { distributors };

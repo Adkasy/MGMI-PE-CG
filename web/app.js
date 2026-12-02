@@ -145,7 +145,7 @@ element('command-form').addEventListener('submit', (event) => {
           [{ ...data, daysOfInventory: data.daysOfInventory === null ? '— (belum ada outflow)' : data.daysOfInventory.toFixed(2) }]);
       }),
       api('/command/distribution-anomalies').then(requireSuccess).then((data) => {
-        table('distribution-table', [['name', 'Distributor'], ['region', 'Region'], ['totalGeolocatedScans', 'Scan berlokasi'], ['mismatchedScans', 'Mismatch'], ['mismatchRatio', 'Rasio'], ['confirmedLeaks', 'Test-buy confirmed'], ['flagged', 'Flagged']],
+        table('distribution-table', [['name', 'Distributor'], ['region', 'Region'], ['totalGeolocatedUnits', 'Unit berlokasi'], ['mismatchedUnits', 'Mismatch'], ['mismatchRatio', 'Rasio'], ['regionMismatchTestBuys', 'Test-buy beda wilayah'], ['flagged', 'Flagged']],
           data.distributors.map((row) => ({ ...row, mismatchRatio: `${(row.mismatchRatio * 100).toFixed(1)}%` })));
       }),
     ]);
