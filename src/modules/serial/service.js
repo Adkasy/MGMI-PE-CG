@@ -170,7 +170,7 @@ export async function testBuy(input) {
     const unit = requireUnit(await repo.getUnit(client, input.serial, true));
     const trace = await repo.traceUnit(client, input.serial);
     const expectedRegion = trace.distributor?.region ?? null;
-    const leakVerdict = !expectedRegion ? 'NOT_ALLOCATED' : expectedRegion === input.foundRegion ? 'NO_MISMATCH' : 'LEAK_CONFIRMED';
+    const leakVerdict = !expectedRegion ? 'NOT_ALLOCATED' : expectedRegion === input.foundRegion ? 'NO_MISMATCH' : 'REGION_MISMATCH';
     const { marketplace, observedPriceIdr, listingUrl, note } = input;
     await repo.insertScan(client, { unitId: unit.id, serial: input.serial, source: 'TEST_BUY', result: leakVerdict,
       region: input.foundRegion, locationSource: 'DECLARED', metadata: { marketplace, observedPriceIdr, listingUrl, note } });

@@ -298,7 +298,7 @@ Invariant: klaim hanya sekali per unit. 10 verify bersamaan pada unit `SOLD` -> 
 **Trace (admin): `GET /serials/:serial/trace`** -> `{ serial, sku, status, batch:{code}, carton:{code}, pallet:{code}, distributor:{id,name,region}|null, history:[...], scans:[20 terbaru] }`. Ini inti jawaban Kasus 1 (unit -> karton -> pallet -> distributor).
 
 **Test-buy (admin): `POST /investigations/test-buy`**
-Body `{ serial, foundRegion, marketplace, observedPriceIdr, listingUrl?, note? }`. Simpan `scan_events` (source `TEST_BUY`, region = `foundRegion`, location_source `DECLARED`, metadata berisi marketplace/harga/url/note). Response: trace + `expectedRegion` (region distributor pemilik pallet), `foundRegion`, dan `leakVerdict`: `LEAK_CONFIRMED` (region beda), `NO_MISMATCH`, atau `NOT_ALLOCATED` (pallet belum punya distributor).
+Body `{ serial, foundRegion, marketplace, observedPriceIdr, listingUrl?, note? }`. Simpan `scan_events` (source `TEST_BUY`, region = `foundRegion`, location_source `DECLARED`, metadata berisi marketplace/harga/url/note). Response: trace + `expectedRegion` (region distributor pemilik pallet), `foundRegion`, dan `leakVerdict`: `REGION_MISMATCH` (wilayah temuan berbeda dari alokasi, bukan pelanggaran terkonfirmasi), `NO_MISMATCH`, atau `NOT_ALLOCATED` (pallet belum punya distributor).
 
 ### 5.2 Stok, order, payment
 
@@ -438,7 +438,7 @@ Bentuk: `{ "error": { "code", "message", "details" } }`.
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /command/inventory`                                          | Ringkasan per `sku` x `location`: available/reserved/quarantine + total per SKU.                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `GET /command/days-of-inventory?sku=&locationCode=&windowDays=14` | `DOI = available / avgDailyOutflow`. Outflow = jumlah `inventory_movements` ke bucket `EXTERNAL` dengan reason `FULFILL`, `POS_SALE`, `SHIP_DISTRIBUTOR` dalam `windowDays`, dibagi `windowDays`. Bila outflow 0, `daysOfInventory = null`. `alert`: `CRITICAL` bila `DOI < DOI_CRITICAL_DAYS` (7) atau `available <= min_stock`; `LOW` bila `DOI < DOI_LOW_DAYS` (14); selain itu `OK`.                                                                                                          |
-| `GET /command/distribution-anomalies`                             | Per distributor: `totalGeolocatedScans` (scan_events untuk unit di pallet distributor itu dengan `region` bukan NULL/`UNKNOWN`, source `CONSUMER`/`TEST_BUY`/`AUDIT`), `mismatchedScans` (region != region distributor), `mismatchRatio`, `confirmedLeaks` (jumlah test-buy `LEAK_CONFIRMED`). `flagged = totalGeolocatedScans >= LEAK_MIN_SAMPLE (5) && mismatchRatio >= LEAK_RATIO_THRESHOLD (0.2)`. Urut `mismatchRatio` desc. Prinsipnya: **flag berdasarkan pola agregat, bukan satu scan.** |
+| `GET /command/distribution-anomalies` | Per distributor: `totalGeolocatedUnits` (unit unik dengan minimal satu scan source `CONSUMER`/`TEST_BUY`/`AUDIT`, region bukan NULL/`UNKNOWN`), `mismatchedUnits` (unit unik dengan minimal satu scan eligible berwilayah beda dari distributor, walaupun ada scan lain yang cocok), `mismatchRatio = mismatchedUnits / totalGeolocatedUnits` (0 jika sampel kosong), `regionMismatchTestBuys` (jumlah event test-buy `REGION_MISMATCH`, bukan jumlah unit atau pelanggaran terkonfirmasi). `flagged = totalGeolocatedUnits >= LEAK_MIN_SAMPLE (5) && mismatchRatio >= LEAK_RATIO_THRESHOLD (0.2)`. Urut rasio desc, UUID asc jika sama. Scan berulang tidak menambah sampel unit. |
 
 `lib/geo.js`: `haversineKm(a, b)`, `nearestRegion(lat, lng)` dengan centroid: JAKARTA (-6.2088, 106.8456), BANDUNG (-6.9175, 107.6191), SEMARANG (-6.9667, 110.4167), SURABAYA (-7.2575, 112.7521), DENPASAR (-8.6705, 115.2126), MEDAN (3.5952, 98.6722), MAKASSAR (-5.1477, 119.4327). Radius maks 150 km, selain itu `UNKNOWN`.
 
@@ -512,7 +512,7 @@ API_KEY=
 4. Matriks verify: serial tidak dikenal -> `UNKNOWN`; unit `DISTRIBUTED` -> `NOT_YET_SOLD` dan **tidak** berubah status; unit `SOLD` -> `AUTHENTIC` lalu verify ulang -> `ALREADY_VERIFIED`.
 5. **10 verify paralel** pada unit `SOLD` -> tepat 1 `AUTHENTIC`, sisanya `ALREADY_VERIFIED` (I8).
 6. `IMPOSSIBLE_TRAVEL`: scan Jakarta lalu scan Surabaya 5 menit kemudian -> `SUSPICIOUS` + reason, dan **tidak** klaim. `DEVICE_SPREAD`: 3 device berbeda -> `SUSPICIOUS`.
-7. Trace: unit -> karton -> pallet -> distributor benar. Test-buy dengan region beda -> `LEAK_CONFIRMED`; region sama -> `NO_MISMATCH`.
+7. Trace: unit -> karton -> pallet -> distributor benar. Test-buy dengan region beda -> `REGION_MISMATCH`; region sama -> `NO_MISMATCH`.
 8. `ship` pallet: stok `available` lokasi asal berkurang sebesar jumlah unit; ship 2x -> 409; `receive` 2x -> 409.
 9. `haversineKm` dan `nearestRegion` (unit test kecil).
 
@@ -531,7 +531,7 @@ API_KEY=
 ### M4: Command Center (tipis)
 
 **Tugas:** tiga endpoint bagian 8.
-**Test:** DOI benar untuk data movement yang diketahui; alert `OK/LOW/CRITICAL` di tiga kondisi; `outflow = 0 -> null`; distributor dengan >= 20% mismatch dan sampel >= 5 ber-`flagged: true`, sampel < 5 tidak di-flag; urutan hasil.
+**Test:** DOI benar untuk data movement yang diketahui; alert `OK/LOW/CRITICAL` di tiga kondisi; `outflow = 0 -> null`; distributor dengan >= 20% mismatch dan sampel unit unik >= 5 ber-`flagged: true`, sampel unit unik < 5 tidak di-flag; satu unit dengan 10 scan mismatch tidak di-flag, lima unit berbeda mismatch di-flag; urutan hasil.
 
 ### M5: UI demo minimal (hanya setelah owner bilang dokumen beres)
 

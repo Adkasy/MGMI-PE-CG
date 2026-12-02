@@ -23,12 +23,12 @@ export async function inventoryOutflow({ sku, locationCode, windowDays }) {
 
 export async function distributionScans() {
   return (await pool.query(`
-    -- ATOMIC: Aggregate scan evidence and distributor allocation in one committed snapshot.
+    -- ATOMIC: Aggregate distinct-unit evidence and distributor allocation in one committed snapshot.
     SELECT d.id AS "distributorId", d.name, d.region,
-      count(s.id) FILTER (WHERE s.region IS NOT NULL AND s.region <> 'UNKNOWN')::int AS "totalGeolocatedScans",
-      count(s.id) FILTER (WHERE s.region IS NOT NULL AND s.region <> 'UNKNOWN'
-        AND s.region <> d.region)::int AS "mismatchedScans",
-      count(s.id) FILTER (WHERE s.source = 'TEST_BUY' AND s.result = 'LEAK_CONFIRMED')::int AS "confirmedLeaks"
+      count(DISTINCT u.id) FILTER (WHERE s.region IS NOT NULL AND s.region <> 'UNKNOWN')::int AS "totalGeolocatedUnits",
+      count(DISTINCT u.id) FILTER (WHERE s.region IS NOT NULL AND s.region <> 'UNKNOWN'
+        AND s.region <> d.region)::int AS "mismatchedUnits",
+      count(s.id) FILTER (WHERE s.source = 'TEST_BUY' AND s.result = 'REGION_MISMATCH')::int AS "regionMismatchTestBuys"
     FROM distributors d LEFT JOIN pallets p ON p.distributor_id = d.id
     LEFT JOIN cartons c ON c.pallet_id = p.id LEFT JOIN units u ON u.carton_id = c.id
     LEFT JOIN scan_events s ON s.unit_id = u.id AND s.source IN ('CONSUMER', 'TEST_BUY', 'AUDIT')

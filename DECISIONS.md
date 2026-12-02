@@ -114,11 +114,9 @@
 - **Why:** The PRD leaves response envelopes, missing keys, and window validation unspecified. One query keeps each report internally consistent with concurrent transactional mutations. A bounded window avoids unreasonable PostgreSQL interval inputs, and the default remains the specified 14 days.
 - **Rejected alternative:** Multiple SELECTs with potentially different snapshots, report locks blocking stock operations, unbounded/zero windows, or treating null DOI as zero/infinity. Reports across separate requests are not a shared snapshot.
 
-## M4 — Distribution denominator and confirmed evidence
+## M4 — Distribution denominator (superseded after M5)
 
-- **What:** Include every distributor; use ratio 0 with no eligible scans. Count qualifying scan events across all history, not distinct units. Filter the ratio to CONSUMER/TEST_BUY/AUDIT with non-null/non-UNKNOWN region. Count confirmedLeaks independently from TEST_BUY result=LEAK_CONFIRMED (the actual M2 storage), not metadata or inferred mismatches. Sort ratio descending, UUID ascending on ties.
-- **Why:** Section 8 explicitly counts scans and defines no time window. LEFT JOIN preserves zero-sample distributors. Confirmed investigation evidence and aggregate location signals are separate measures; no sample means insufficient evidence, not a flag.
-- **Rejected alternative:** Counting POS scans, treating UNKNOWN as a mismatch, deduplicating repeated scans, inventing a rolling window, or inferring a confirmed leak from a consumer mismatch.
+- **Historical choice:** The initial report counted scan events across all history. The post-M5 decision below replaces that denominator and the former confirmation wording; no rolling window was introduced.
 
 ## M5 — Isolated browser fixtures and repeat behavior
 
@@ -127,7 +125,7 @@
 - **Rejected:** Resetting/truncating stock, overwriting existing reservations, or adding a general-purpose demo setup API.
 - **What:** Repeat races by explicitly cancelling only the winner known to the current page through the existing API. Require an actual 1/0/0 starting fixture and show actual HTTP outcomes and inventory. A reload loses the winner reference; use its displayed ID or the existing expiry workflow. Never silently cancel unrelated orders.
 - **What:** Keep one POS payload/UUID in page memory until an explicit new transaction or reload. Retries replay it, including after a lost response. New transactions consume additional fixture stock; shortages follow existing reconciliation rules. No persistence/offline cashier is introduced.
-- **What:** Serve vanilla web assets before API-key middleware; keep API calls protected and the key in memory only. Render backend strings with textContent. Command tables are independently refreshed snapshots and retain the M4 distinctions for null DOI and scan-event evidence.
+- **What:** Serve vanilla web assets before API-key middleware; keep API calls protected and the key in memory only. Render backend strings with textContent. Command tables are independently refreshed snapshots and retain the M4 distinctions for null DOI and distribution evidence (the unit denominator is revised below).
 
 ## Post-M5 documentation — Current behavior and diagram scope
 
@@ -143,3 +141,10 @@
 - **What:** Use MGMI in current repository text and the seeded demo product label. Put the standing diagram-design workflow and naming rule in AGENTS.md; keep the PRD's technical requirements unchanged.
 - **Why:** The owner wants a portfolio-safe display name and consistent use of the installed diagram skill for future diagram requests. AGENTS.md owns agent workflow; the PRD owns product requirements.
 - **Rejected alternative:** Repeating the real company name in public-facing project files or adding diagram tooling to application dependencies. Historical Git commits are not rewritten by this change. Existing seeded databases retain their previous product label because seed intentionally preserves existing records.
+
+## Post-M5 — Region mismatch semantics and unique-unit samples
+
+- **What:** Return/store REGION_MISMATCH for a test-buy outside the allocated distributor region. Rename the event count to regionMismatchTestBuys. Count totalGeolocatedUnits and mismatchedUnits using distinct unit IDs with eligible CONSUMER/TEST_BUY/AUDIT scans whose region is neither NULL nor UNKNOWN. A unit with any eligible mismatch contributes once, even if other scans match. Apply LEAK_MIN_SAMPLE to unique units; retain the all-history window and ratio threshold.
+- **Why:** Reported location differences establish an investigation signal, not distributor wrongdoing. Repeated scans of one serial must not inflate the evidence sample. A single SQL snapshot keeps both unit counts coherent.
+- **Rejected alternative:** Counting repeated scans as independent samples, naming a region difference a confirmed violation, or deduplicating the separate test-buy event counter into units.
+- **Compatibility:** API field names and stored test-buy results change. Existing historical scan results are not rewritten by this patch; the renamed event counter includes only the new result. PRODUCT_DEFENSE.md is aligned with the current behavior under the owner's explicit authorization; its other content and line endings are preserved.

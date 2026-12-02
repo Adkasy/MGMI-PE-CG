@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import { config } from '../src/config.js';
 import { startServer } from './helpers.js';
 import { stockFixture } from './repo.js';
+import { unitsForBatch } from './serialRepo.js';
 import { setBuckets, movement, allocateFixture, scanFixture } from './commandRepo.js';
 
 let server;
@@ -101,48 +102,71 @@ test('missing inventory returns 404', async () => {
 });
 
 async function distributor(name) {
-  const batch = await request('/batches', { sku: 'A', batchCode: randomUUID(), quantity: 2, unitsPerCarton: 1, cartonsPerPallet: 2 });
+  const batch = await request('/batches', { sku: 'A', batchCode: randomUUID(), quantity: 6, unitsPerCarton: 1, cartonsPerPallet: 6 });
   expect(batch.status).toBe(201);
   const id = await allocateFixture(batch.body.palletCodes[0], name);
-  return { id, serial: batch.body.sampleSerials[0], second: batch.body.sampleSerials[1] };
+  const serials = (await unitsForBatch(batch.body.id)).map((u) => u.serial);
+  return { id, serial: serials[0], second: serials[1], serials };
 }
 
-test('distribution counts eligible scans, confirmed test-buys, thresholds and descending ratios', async () => {
+test('distribution counts eligible unique units, mismatch test-buy events, thresholds and descending ratios', async () => {
   await stockFixture({ A: 0 });
   const small = await distributor('Small');
   const boundary = await distributor('Boundary');
   const below = await distributor('Below');
   const empty = await distributor('Empty');
-  for (let i = 0; i < 4; i++) await scanFixture(small.serial, { region: 'JAKARTA' });
-  await scanFixture(boundary.serial, { source: 'TEST_BUY', region: 'JAKARTA', result: 'LEAK_CONFIRMED' });
-  for (let i = 0; i < 4; i++) await scanFixture(boundary.second, { source: i % 2 ? 'AUDIT' : 'CONSUMER' });
+  for (const serial of small.serials.slice(0, 4)) await scanFixture(serial, { region: 'JAKARTA' });
+  await scanFixture(boundary.serial, { source: 'TEST_BUY', region: 'JAKARTA', result: 'REGION_MISMATCH' });
+  for (const [i, serial] of boundary.serials.slice(1, 5).entries()) await scanFixture(serial, { source: i % 2 ? 'AUDIT' : 'CONSUMER' });
+  await scanFixture(boundary.serial); // Matching evidence must not erase this unit's mismatch.
+  await scanFixture(boundary.serials[5], { region: 'UNKNOWN' });
+  await scanFixture(boundary.serials[5], { region: null });
+  await scanFixture(boundary.serials[5], { source: 'POS', region: 'JAKARTA' });
   for (const region of [null, 'UNKNOWN']) await scanFixture(boundary.serial, { region });
-  await scanFixture(boundary.serial, { source: 'POS', region: 'JAKARTA', result: 'LEAK_CONFIRMED' });
-  await scanFixture(boundary.serial, { region: 'SURABAYA', metadata: { leakVerdict: 'LEAK_CONFIRMED' } , source: 'POS' });
+  await scanFixture(boundary.serial, { source: 'POS', region: 'JAKARTA', result: 'REGION_MISMATCH' });
+  await scanFixture(boundary.serial, { region: 'SURABAYA', metadata: { leakVerdict: 'REGION_MISMATCH' } , source: 'POS' });
   await scanFixture(below.serial, { region: 'JAKARTA' });
-  for (let i = 0; i < 5; i++) await scanFixture(below.serial);
+  for (const serial of below.serials.slice(1)) await scanFixture(serial);
   await scanFixture(below.serial, { source: 'TEST_BUY', result: 'NO_MISMATCH' });
   await scanFixture('UNKNOWN-SERIAL', { region: 'JAKARTA' });
   const { body } = await request('/command/distribution-anomalies');
   expect(body.distributors.map((d) => d.distributorId)).toEqual([small.id, boundary.id, below.id, empty.id]);
-  expect(body.distributors[0]).toMatchObject({ totalGeolocatedScans: 4, mismatchedScans: 4, mismatchRatio: 1, flagged: false });
-  expect(body.distributors[1]).toMatchObject({ name: 'Boundary', region: 'SURABAYA', totalGeolocatedScans: 5,
-    mismatchedScans: 1, mismatchRatio: 0.2, confirmedLeaks: 1, flagged: true });
-  expect(body.distributors[2]).toMatchObject({ totalGeolocatedScans: 7, mismatchedScans: 1, confirmedLeaks: 0, flagged: false });
-  expect(body.distributors[3]).toMatchObject({ totalGeolocatedScans: 0, mismatchedScans: 0, mismatchRatio: 0, confirmedLeaks: 0, flagged: false });
+  expect(body.distributors[0]).toMatchObject({ totalGeolocatedUnits: 4, mismatchedUnits: 4, mismatchRatio: 1, flagged: false });
+  expect(body.distributors[1]).toMatchObject({ name: 'Boundary', region: 'SURABAYA', totalGeolocatedUnits: 5,
+    mismatchedUnits: 1, mismatchRatio: 0.2, regionMismatchTestBuys: 1, flagged: true });
+  expect(body.distributors[2]).toMatchObject({ totalGeolocatedUnits: 6, mismatchedUnits: 1, regionMismatchTestBuys: 0, flagged: false });
+  expect(body.distributors[3]).toMatchObject({ totalGeolocatedUnits: 0, mismatchedUnits: 0, mismatchRatio: 0, regionMismatchTestBuys: 0, flagged: false });
 });
 
-test('actual test-buy result feeds confirmedLeaks and unallocated units do not enter aggregates', async () => {
+test('ten wrong-region scans of one unit cannot flag a distributor', async () => {
+  await stockFixture({ A: 0 });
+  const d = await distributor('Repeated');
+  for (let i = 0; i < 10; i++) await scanFixture(d.serial, { region: 'JAKARTA' });
+  expect((await request('/command/distribution-anomalies')).body.distributors).toMatchObject([
+    { distributorId: d.id, totalGeolocatedUnits: 1, mismatchedUnits: 1, mismatchRatio: 1, flagged: false },
+  ]);
+});
+
+test('five distinct wrong-region units meet the sample and flag the distributor', async () => {
+  await stockFixture({ A: 0 });
+  const d = await distributor('Distinct');
+  for (const serial of d.serials.slice(0, 5)) await scanFixture(serial, { region: 'JAKARTA' });
+  expect((await request('/command/distribution-anomalies')).body.distributors).toMatchObject([
+    { distributorId: d.id, totalGeolocatedUnits: 5, mismatchedUnits: 5, mismatchRatio: 1, flagged: true },
+  ]);
+});
+
+test('actual test-buy result feeds regionMismatchTestBuys and unallocated units do not enter aggregates', async () => {
   await stockFixture({ A: 0 });
   const d = await distributor('Actual');
   const investigation = await request('/investigations/test-buy', {
     serial: d.serial, foundRegion: 'JAKARTA', marketplace: 'TOKOPEDIA', observedPriceIdr: '100',
   });
-  expect(investigation.body.leakVerdict).toBe('LEAK_CONFIRMED');
+  expect(investigation.body.leakVerdict).toBe('REGION_MISMATCH');
   const batch = await request('/batches', { sku: 'A', batchCode: randomUUID(), quantity: 1, unitsPerCarton: 1, cartonsPerPallet: 1 });
   await scanFixture(batch.body.sampleSerials[0], { region: 'JAKARTA' });
   expect((await request('/command/distribution-anomalies')).body.distributors).toMatchObject([
-    { distributorId: d.id, totalGeolocatedScans: 1, confirmedLeaks: 1, flagged: false },
+    { distributorId: d.id, totalGeolocatedUnits: 1, regionMismatchTestBuys: 1, flagged: false },
   ]);
 });
 

@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the code and schema through M5, based on commit `97e0b17` on `codex/m5-demo`. The documentation commit adds no runtime behavior. [PRD.md](PRD.md) defines scope; [DECISIONS.md](DECISIONS.md) records implementation choices. The owner's [PRODUCT_DEFENSE.md](PRODUCT_DEFENSE.md) contains the product discussion.
+This document describes the code and schema through M5. [PRD.md](PRD.md) defines scope; [DECISIONS.md](DECISIONS.md) records implementation choices. The owner's [PRODUCT_DEFENSE.md](PRODUCT_DEFENSE.md) contains the product discussion.
 
 ## 1. System boundary and technology choices
 
@@ -245,7 +245,7 @@ Verification normalizes the serial and records one scan for each valid request. 
 
 Impossible travel compares earlier geolocated scans using distance/speed thresholds (defaults 100 km and 900 km/h, with a one-minute elapsed floor). Device spread counts distinct devices in a 24-hour window including the current scan (default threshold three). Location is optional; explicit region overrides GPS-derived region. Region mismatch alone does not deny authenticity. These are investigation signals and do not prove a physical item is genuine or counterfeit.
 
-Admin trace follows unit -> carton -> pallet -> distributor, with full status history and the latest 20 scans. Test-buy stores declared-region and listing/price evidence in a scan event, returning LEAK_CONFIRMED, NO_MISMATCH, or NOT_ALLOCATED based on distributor allocation. Public verification omits internal status and distribution details.
+Admin trace follows unit -> carton -> pallet -> distributor, with full status history and the latest 20 scans. Test-buy stores declared-region and listing/price evidence in a scan event, returning REGION_MISMATCH, NO_MISMATCH, or NOT_ALLOCATED based on distributor allocation. REGION_MISMATCH means the reported region differs from the allocated region, not confirmed distributor wrongdoing. Public verification omits internal status and distribution details.
 
 Quantity accounting and serial evidence are separate models. D2C fulfillment does not assign individual serials. The generic unit-transition endpoint changes status/history only; it does not receive, ship, or sell quantity. Dedicated receipt, shipment, and POS operations own stock effects. The `pos:` shortcut is a prototype convention, not proof of a cashier's identity.
 
@@ -308,7 +308,7 @@ Each command report executes one SELECT; service calculations use those returned
 
 - Inventory returns per-location balances and per-SKU totals, including existing inventory rows only.
 - Days of inventory is available / average daily outflow. It counts FULFILL, POS_SALE, and SHIP_DISTRIBUTOR movements to EXTERNAL within the requested window (default 14 days), excluding future entries and POS_DISCREPANCY. Zero outflow yields null DOI. Available <= min_stock is still CRITICAL; otherwise defaults are CRITICAL below seven days and LOW below fourteen.
-- Distribution counts eligible CONSUMER/TEST_BUY/AUDIT scan events with known regions across all history, including repeated scans. A distributor is flagged only when both minimum sample (five) and mismatch ratio (20%) are met. Confirmed test-buy evidence is counted separately. One mismatch is not enough to flag a distributor by default.
+- Distribution counts distinct units with at least one eligible CONSUMER/TEST_BUY/AUDIT scan with a non-null, non-UNKNOWN region across all history (totalGeolocatedUnits). A unit with at least one eligible region differing from its distributor region contributes once to mismatchedUnits, even if it also has matching scans. mismatchRatio = mismatchedUnits / totalGeolocatedUnits (zero with no sample). A distributor is flagged only when the unique-unit sample meets LEAK_MIN_SAMPLE (five) and the ratio meets LEAK_RATIO_THRESHOLD (20%). regionMismatchTestBuys separately counts TEST_BUY events with result REGION_MISMATCH; these are reported location differences, not confirmed violations. Repeated scans of one unit cannot satisfy the default minimum sample.
 
 The M5 page runs ten different concurrent orders with `Promise.all`, sends the same POS payload twice, verifies serials, and displays command tables. It uses real API results. Seed creates isolated SKU-DEMO-001 stock at DEMO_RACE=1 and DEMO_POS=10 through existing batch services; sequential seed reruns preserve balances. Race repetition can explicitly cancel only the winner known to the page. Reload loses that reference. The POS payload/UUID and API key live only in page memory; a new sale/reload gets a new sale identity. This is neither persistent outbox storage nor an offline-first client.
 
