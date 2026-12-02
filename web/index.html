@@ -1,70 +1,177 @@
 <!doctype html>
 <html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MGMI · Demo integritas stok</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script type="module" src="/app.js"></script>
-</head>
-<body>
-  <main>
-    <header><p class="eyebrow">MGMI / BACKEND PROTOTYPE</p>
-      <h1>Dari serial ke stok, buktikan alurnya.</h1>
-      <p>Tiga demo dengan API dan PostgreSQL asli. Jalankan <code>npm run seed</code> sebelum mencoba.</p>
-    </header>
-    <section class="access" aria-labelledby="access-title">
-      <div><h2 id="access-title">Akses API</h2><p>Isi bila server memakai API_KEY. Verifikasi serial tetap publik. Key hanya digunakan di halaman ini.</p></div>
-      <label>x-api-key<input id="api-key" type="password" autocomplete="off" placeholder="Kosong bila auth nonaktif"></label>
-    </section>
-    <div class="panels">
-      <section aria-labelledby="verify-title">
-        <p class="eyebrow">01 / ANTI-COUNTERFEIT</p><h2 id="verify-title">Verifikasi serial</h2>
-        <p>Salin serial dari output seed. Setiap verifikasi mencatat scan; unit SOLD hanya dapat diklaim sekali.</p>
-        <form id="verify-form">
-          <label>Serial<input id="serial" required placeholder="MG-XXXX-XXXX-XXXX" autocomplete="off"></label>
-          <label>Region (opsional)<select id="region"><option value="">Tanpa lokasi</option><option>JAKARTA</option><option>BANDUNG</option><option>SEMARANG</option><option>SURABAYA</option><option>DENPASAR</option><option>MEDAN</option><option>MAKASSAR</option></select></label>
-          <button>Verify serial</button>
-        </form>
-        <pre id="verify-result" role="status" aria-live="polite">Belum ada scan.</pre>
-        <p class="note">loyaltyEligible adalah kelayakan klaim, bukan poin yang sudah diterbitkan. Region adalah sinyal pendukung.</p>
-      </section>
-      <section aria-labelledby="race-title">
-        <p class="eyebrow">02 / CONCURRENCY</p><h2 id="race-title">Satu stok, sepuluh order</h2>
-        <p>Lokasi fixture <code>DEMO_RACE</code>. Stok awal wajib available 1, reserved 0, quarantine 0.</p>
-        <form id="race-form"><label>SKU demo<select id="race-sku"><option>SKU-DEMO-001</option></select></label>
-          <button>Tembak 10 order bersamaan</button></form>
-        <pre id="race-result" role="status" aria-live="polite">Target: 1 sukses, 9 OUT_OF_STOCK; available 0 / reserved 1.</pre>
-        <button id="cancel-race" class="secondary" disabled>Batalkan order pemenang</button>
-        <p class="note">Batalkan pemenang sebelum mengulang. ID order ditampilkan di hasil. Setelah reload, tunggu TTL reservasi lalu panggil job expiry melalui API bila perlu; seed tidak mereset stok.</p>
-      </section>
-      <section aria-labelledby="pos-title">
-        <p class="eyebrow">03 / IDEMPOTENCY</p><h2 id="pos-title">Satu penjualan, dua pengiriman</h2>
-        <p>SKU-DEMO-001 di toko fixture <code>DEMO_POS</code> (awal 10 unit). Batch berisi satu transaksi qty 1.</p>
-        <form id="pos-form"><label>Serial toko demo (opsional)<input id="pos-serial" placeholder="Salin serial DEMO_POS dari seed" autocomplete="off"></label>
-          <button>Kirim batch yang sama 2x</button></form>
-        <pre id="pos-result" role="status" aria-live="polite">Target: ACCEPTED lalu DUPLICATE; stok berkurang sekali.</pre>
-        <button id="new-pos" class="secondary">Siapkan transaksi baru</button>
-        <p class="note">Klik ulang mengirim transaksi yang sama selama halaman terbuka. Transaksi baru menjual satu unit lagi. refundRequired menandai kebutuhan refund, bukan refund selesai.</p>
-      </section>
-    </div>
-    <section class="command" aria-labelledby="command-title">
-      <p class="eyebrow">COMMAND CENTER / SNAPSHOT API</p><h2 id="command-title">Ringkasan operasional</h2>
-      <form id="command-form" class="filters">
-        <label>SKU<input id="command-sku" value="SKU-NUTRI-001" required></label>
-        <label>Lokasi<input id="command-location" value="CENTRAL_WH" required></label>
-        <label>Window (hari)<input id="window-days" type="number" min="1" max="36500" value="14" required></label>
-        <button>Muat / perbarui tabel</button>
-      </form>
-      <p id="command-status" role="status" aria-live="polite">Muat tabel untuk mengambil snapshot terkini.</p>
-      <h3>Stok per lokasi</h3><div id="inventory-table" class="table-wrap"></div>
-      <h3>Total per SKU</h3><div id="totals-table" class="table-wrap"></div>
-      <h3>Days of inventory</h3><div id="doi-table" class="table-wrap"></div>
-      <p class="note">DOI null ditampilkan sebagai “— (belum ada outflow)”, bukan 0. Outflow hanya FULFILL, POS_SALE, SHIP_DISTRIBUTOR; POS_DISCREPANCY dikecualikan.</p>
-      <h3>Anomali distribusi</h3><div id="distribution-table" class="table-wrap"></div>
-      <p class="note">Jumlah adalah scan events, bukan unit unik. confirmedLeaks adalah test-buy LEAK_CONFIRMED; flag mendukung investigasi dan tidak membuktikan pelanggaran distributor. Tabel berbeda dapat memakai snapshot waktu berbeda.</p>
-    </section>
-    <footer>Prototype lokal · Tanpa build step · Demo race dan POS memakai fixture terpisah dari stok utama.</footer>
-  </main>
-</body>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>MGMI · Demo integritas stok</title>
+		<link rel="stylesheet" href="/styles.css" />
+		<script type="module" src="/app.js"></script>
+	</head>
+	<body>
+		<main>
+			<header>
+				<p class="eyebrow">MGMI / BACKEND PROTOTYPE</p>
+				<h3>
+					Tiga demo dengan API dan PostgreSQL asli. Jalankan
+					<code>npm run seed</code> sebelum mencoba.
+				</h3>
+			</header>
+			<section class="access" aria-labelledby="access-title">
+				<div>
+					<h2 id="access-title">Akses API</h2>
+					<p>
+						Isi bila server memakai API_KEY. Verifikasi serial tetap publik. Key
+						hanya digunakan di halaman ini.
+					</p>
+				</div>
+				<label
+					>x-api-key<input
+						id="api-key"
+						type="password"
+						autocomplete="off"
+						placeholder="Kosong bila auth nonaktif"
+				/></label>
+			</section>
+			<div class="panels">
+				<section aria-labelledby="verify-title">
+					<p class="eyebrow">01 / ANTI-COUNTERFEIT</p>
+					<h2 id="verify-title">Verifikasi serial</h2>
+					<p>
+						Salin serial dari output seed. Setiap verifikasi mencatat scan; unit
+						SOLD hanya dapat diklaim sekali.
+					</p>
+					<form id="verify-form">
+						<label
+							>Serial<input
+								id="serial"
+								required
+								placeholder="MG-XXXX-XXXX-XXXX"
+								autocomplete="off"
+						/></label>
+						<label
+							>Region (opsional)<select id="region">
+								<option value="">Tanpa lokasi</option>
+								<option>JAKARTA</option>
+								<option>BANDUNG</option>
+								<option>SEMARANG</option>
+								<option>SURABAYA</option>
+								<option>DENPASAR</option>
+								<option>MEDAN</option>
+								<option>MAKASSAR</option>
+							</select></label
+						>
+						<button>Verify serial</button>
+					</form>
+					<pre id="verify-result" role="status" aria-live="polite">
+Belum ada scan.</pre
+					>
+					<p class="note">
+						loyaltyEligible adalah kelayakan klaim, bukan poin yang sudah
+						diterbitkan. Region adalah sinyal pendukung.
+					</p>
+				</section>
+				<section aria-labelledby="race-title">
+					<p class="eyebrow">02 / CONCURRENCY</p>
+					<h2 id="race-title">Satu stok, sepuluh order</h2>
+					<p>
+						Lokasi fixture <code>DEMO_RACE</code>. Stok awal wajib available 1,
+						reserved 0, quarantine 0.
+					</p>
+					<form id="race-form">
+						<label
+							>SKU demo<select id="race-sku">
+								<option>SKU-DEMO-001</option>
+							</select></label
+						>
+						<button>Tembak 10 order bersamaan</button>
+					</form>
+					<pre id="race-result" role="status" aria-live="polite">
+Target: 1 sukses, 9 OUT_OF_STOCK; available 0 / reserved 1.</pre
+					>
+					<button id="cancel-race" class="secondary" disabled>
+						Batalkan order pemenang
+					</button>
+					<p class="note">
+						Batalkan pemenang sebelum mengulang. ID order ditampilkan di hasil.
+						Setelah reload, tunggu TTL reservasi lalu panggil job expiry melalui
+						API bila perlu; seed tidak mereset stok.
+					</p>
+				</section>
+				<section aria-labelledby="pos-title">
+					<p class="eyebrow">03 / IDEMPOTENCY</p>
+					<h2 id="pos-title">Satu penjualan, dua pengiriman</h2>
+					<p>
+						SKU-DEMO-001 di toko fixture <code>DEMO_POS</code> (awal 10 unit).
+						Batch berisi satu transaksi qty 1.
+					</p>
+					<form id="pos-form">
+						<label
+							>Serial toko demo (opsional)<input
+								id="pos-serial"
+								placeholder="Salin serial DEMO_POS dari seed"
+								autocomplete="off"
+						/></label>
+						<button>Kirim batch yang sama 2x</button>
+					</form>
+					<pre id="pos-result" role="status" aria-live="polite">
+Target: ACCEPTED lalu DUPLICATE; stok berkurang sekali.</pre
+					>
+					<button id="new-pos" class="secondary">Siapkan transaksi baru</button>
+					<p class="note">
+						Klik ulang mengirim transaksi yang sama selama halaman terbuka.
+						Transaksi baru menjual satu unit lagi. refundRequired menandai
+						kebutuhan refund, bukan refund selesai.
+					</p>
+				</section>
+			</div>
+			<section class="command" aria-labelledby="command-title">
+				<p class="eyebrow">COMMAND CENTER / SNAPSHOT API</p>
+				<h2 id="command-title">Ringkasan operasional</h2>
+				<form id="command-form" class="filters">
+					<label
+						>SKU<input id="command-sku" value="SKU-NUTRI-001" required
+					/></label>
+					<label
+						>Lokasi<input id="command-location" value="CENTRAL_WH" required
+					/></label>
+					<label
+						>Window (hari)<input
+							id="window-days"
+							type="number"
+							min="1"
+							max="36500"
+							value="14"
+							required
+					/></label>
+					<button>Muat / perbarui tabel</button>
+				</form>
+				<p id="command-status" role="status" aria-live="polite">
+					Muat tabel untuk mengambil snapshot terkini.
+				</p>
+				<h3>Stok per lokasi</h3>
+				<div id="inventory-table" class="table-wrap"></div>
+				<h3>Total per SKU</h3>
+				<div id="totals-table" class="table-wrap"></div>
+				<h3>Days of inventory</h3>
+				<div id="doi-table" class="table-wrap"></div>
+				<p class="note">
+					DOI null ditampilkan sebagai “— (belum ada outflow)”, bukan 0. Outflow
+					hanya FULFILL, POS_SALE, SHIP_DISTRIBUTOR; POS_DISCREPANCY
+					dikecualikan.
+				</p>
+				<h3>Anomali distribusi</h3>
+				<div id="distribution-table" class="table-wrap"></div>
+				<p class="note">
+					Jumlah adalah scan events, bukan unit unik. confirmedLeaks adalah
+					test-buy LEAK_CONFIRMED; flag mendukung investigasi dan tidak
+					membuktikan pelanggaran distributor. Tabel berbeda dapat memakai
+					snapshot waktu berbeda.
+				</p>
+			</section>
+			<footer>
+				Prototype lokal · Tanpa build step · Demo race dan POS memakai fixture
+				terpisah dari stok utama.
+			</footer>
+		</main>
+	</body>
 </html>
