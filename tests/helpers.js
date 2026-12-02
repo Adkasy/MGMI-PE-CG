@@ -2,6 +2,12 @@ import { once } from 'node:events';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db/pool.js';
 import { assertTestDatabase } from './databaseGuard.js';
+import { expect } from 'vitest';
+import { inventoryDiscrepancies } from './repo.js';
+
+export async function assertInventoryConsistent() {
+  expect(await inventoryDiscrepancies()).toEqual([]);
+}
 
 export async function startServer(app = createApp()) {
   const server = app.listen(0, '127.0.0.1');
