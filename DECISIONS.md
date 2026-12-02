@@ -148,3 +148,10 @@
 - **Why:** Reported location differences establish an investigation signal, not distributor wrongdoing. Repeated scans of one serial must not inflate the evidence sample. A single SQL snapshot keeps both unit counts coherent.
 - **Rejected alternative:** Counting repeated scans as independent samples, naming a region difference a confirmed violation, or deduplicating the separate test-buy event counter into units.
 - **Compatibility:** API field names and stored test-buy results change. Existing historical scan results are not rewritten by this patch; the renamed event counter includes only the new result. PRODUCT_DEFENSE.md is aligned with the current behavior under the owner's explicit authorization; its other content and line endings are preserved.
+
+## Post-M5 — Recruiter walkthrough and presentation
+
+- **What:** Make README the reviewer entry point and retain detailed endpoint/configuration/SQL examples in docs/API.md. Export a Postman v2.1 collection for three sequential core flows, health, and reports. Health initializes new run IDs; response scripts chain IDs, serials, amounts, and an unchanged POS replay payload.
+- **Why:** Reviewers should be able to run the API without copying random seed serials or navigating milestone history. Serial/POS flows each receive and sell their own one-unit batch at STORE_JKT_01; each order flow consumes one central unit. Existing data and isolated browser fixtures are preserved. The committed request scripts are checked against real HTTP/PostgreSQL twice to verify fresh reruns, using a small test-only adapter for the exact Postman APIs used.
+- **Rejected alternative:** Resetting stock, hard-coding random serials, adding setup endpoints or Postman runtime dependencies, or describing sequential collection runs as concurrency proof.
+- **Presentation:** Keep the vanilla UI and business requests intact. Short summaries, labeled color badges, and native detail disclosures reduce text density without hiding full responses. No new backend behavior, schema, or application dependency.

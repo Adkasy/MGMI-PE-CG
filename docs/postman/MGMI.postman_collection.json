@@ -1,0 +1,808 @@
+{
+  "info": {
+    "name": "MGMI — Recruiter walkthrough",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run all folders in order after migration and seed. Health initializes fresh run IDs. Uses the local application database and writes real demo data. Serial and POS fixtures replenish only their own one-unit sales; each full run fulfills one central warehouse unit. Sequential requests demonstrate lifecycle/idempotency, not concurrency. See docs/postman/README.md."
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "x-api-key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{apiKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [],
+  "item": [
+    {
+      "name": "00 — Start here",
+      "item": [
+        {
+          "name": "Health and initialize a new run",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = pm.variables.replaceIn('{{$guid}}');",
+                  "pm.collectionVariables.set('runId', runId);",
+                  "pm.collectionVariables.set('occurredAt', new Date().toISOString());",
+                  "pm.collectionVariables.set('serialTxnId', pm.variables.replaceIn('{{$guid}}'));",
+                  "pm.collectionVariables.set('posTxnId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Healthy\", () => pm.expect(data.status).to.eql(\"ok\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 — Serial authenticity",
+      "item": [
+        {
+          "name": "Create one-unit review batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/batches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-NUTRI-001\",\n  \"batchCode\": \"POSTMAN-serial-{{runId}}\",\n  \"quantity\": 1,\n  \"unitsPerCarton\": 1,\n  \"cartonsPerPallet\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.expect(pm.response.code).to.eql(201));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('serialBatchId', data.id);",
+                  "pm.collectionVariables.set('serialSerial', data.sampleSerials[0]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Receive review batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/batches/{{serialBatchId}}/receive",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locationCode\": \"STORE_JKT_01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Received one unit\", () => pm.expect(data.receivedUnits).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify before sale",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/serials/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serial\": \"{{serialSerial}}\",\n  \"deviceId\": \"postman-reviewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Not yet sold\", () => pm.expect(data.result).to.eql(\"NOT_YET_SOLD\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record physical sale",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/pos/sync",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deviceId\": \"POSTMAN-MGMI\",\n  \"storeCode\": \"STORE_JKT_01\",\n  \"transactions\": [\n    {\n      \"clientTxnId\": \"{{serialTxnId}}\",\n      \"occurredAt\": \"{{occurredAt}}\",\n      \"paymentMethod\": \"CASH\",\n      \"totalAmount\": \"450000\",\n      \"items\": [\n        {\n          \"sku\": \"SKU-NUTRI-001\",\n          \"qty\": 1,\n          \"unitPrice\": \"450000\",\n          \"serials\": [\n            \"{{serialSerial}}\"\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Sale accepted\", () => pm.expect(data.results[0].status).to.eql(\"ACCEPTED\"));",
+                  "pm.test(\"No serial issues\", () => pm.expect(data.results[0].result.serialIssues).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "First consumer claim",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/serials/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serial\": \"{{serialSerial}}\",\n  \"deviceId\": \"postman-reviewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Authentic\", () => pm.expect(data.result).to.eql(\"AUTHENTIC\"));",
+                  "pm.test(\"Eligible once\", () => pm.expect(data.loyaltyEligible).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Repeat consumer claim",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/serials/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serial\": \"{{serialSerial}}\",\n  \"deviceId\": \"postman-reviewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Already claimed\", () => pm.expect(data.result).to.eql(\"ALREADY_VERIFIED\"));",
+                  "pm.test(\"No second eligibility\", () => pm.expect(data.loyaltyEligible).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trace serial",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/serials/{{serialSerial}}/trace"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Claim recorded\", () => pm.expect(data.status).to.eql(\"CONSUMER_VERIFIED\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 — Order, payment, fulfillment",
+      "item": [
+        {
+          "name": "Inventory before order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/inventory/SKU-NUTRI-001"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "const central = data.locations.find(row => row.locationCode === 'CENTRAL_WH');",
+                  "pm.test('Central stock available', () => pm.expect(central.available >= 1).to.eql(true));",
+                  "pm.collectionVariables.set('orderStockBefore', central.available);",
+                  "pm.collectionVariables.set('orderReservedBefore', central.reserved);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "postman-order-{{runId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"D2C\",\n  \"locationCode\": \"CENTRAL_WH\",\n  \"items\": [\n    {\n      \"sku\": \"SKU-NUTRI-001\",\n      \"qty\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.expect(pm.response.code).to.eql(201));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('orderId', data.id);",
+                  "pm.collectionVariables.set('orderAmount', data.totalAmount);",
+                  "pm.test(\"Pending payment\", () => pm.expect(data.status).to.eql(\"PENDING_PAYMENT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replay identical order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "postman-order-{{runId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"D2C\",\n  \"locationCode\": \"CENTRAL_WH\",\n  \"items\": [\n    {\n      \"sku\": \"SKU-NUTRI-001\",\n      \"qty\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Same order\", () => pm.expect(data.id).to.eql(pm.collectionVariables.get('orderId')));",
+                  "pm.test(\"Idempotent replay\", () => pm.expect(data.idempotentReplay).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay exact order amount",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}/pay",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentRef\": \"postman-payment-{{runId}}\",\n  \"amount\": \"{{orderAmount}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Payment captured\", () => pm.expect(data.payment.status).to.eql(\"CAPTURED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Fulfill paid order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}/fulfill",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Fulfilled\", () => pm.expect(data.status).to.eql(\"FULFILLED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read fulfilled order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Still fulfilled\", () => pm.expect(data.status).to.eql(\"FULFILLED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inventory after fulfillment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/inventory/SKU-NUTRI-001"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"One unit consumed\", () => pm.expect(data.locations.find(row => row.locationCode === 'CENTRAL_WH').available).to.eql(Number(pm.collectionVariables.get('orderStockBefore')) - 1));",
+                  "pm.test(\"Reserved returns to baseline\", () => pm.expect(data.locations.find(row => row.locationCode === 'CENTRAL_WH').reserved).to.eql(Number(pm.collectionVariables.get('orderReservedBefore'))));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 — Offline POS replay",
+      "item": [
+        {
+          "name": "Create one-unit review batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/batches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-NUTRI-001\",\n  \"batchCode\": \"POSTMAN-pos-{{runId}}\",\n  \"quantity\": 1,\n  \"unitsPerCarton\": 1,\n  \"cartonsPerPallet\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.expect(pm.response.code).to.eql(201));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('posBatchId', data.id);",
+                  "pm.collectionVariables.set('posSerial', data.sampleSerials[0]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Receive review batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/batches/{{posBatchId}}/receive",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locationCode\": \"STORE_JKT_01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Received one unit\", () => pm.expect(data.receivedUnits).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock before POS sale",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/inventory/SKU-NUTRI-001"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('posStockBefore', data.locations.find(row => row.locationCode === 'STORE_JKT_01').available);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send physical sale",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/pos/sync",
+            "body": {
+              "mode": "raw",
+              "raw": "{{posPayload}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('posPayload', pm.variables.replaceIn(\"{\\\"deviceId\\\":\\\"POSTMAN-MGMI\\\",\\\"storeCode\\\":\\\"STORE_JKT_01\\\",\\\"transactions\\\":[{\\\"clientTxnId\\\":\\\"{{posTxnId}}\\\",\\\"occurredAt\\\":\\\"{{occurredAt}}\\\",\\\"paymentMethod\\\":\\\"CASH\\\",\\\"totalAmount\\\":\\\"450000\\\",\\\"items\\\":[{\\\"sku\\\":\\\"SKU-NUTRI-001\\\",\\\"qty\\\":1,\\\"unitPrice\\\":\\\"450000\\\",\\\"serials\\\":[\\\"{{posSerial}}\\\"]}]}]}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Accepted\", () => pm.expect(data.results[0].status).to.eql(\"ACCEPTED\"));",
+                  "pm.collectionVariables.set('posResult', JSON.stringify(data.results[0].result));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replay exact same payload",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/pos/sync",
+            "body": {
+              "mode": "raw",
+              "raw": "{{posPayload}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Duplicate\", () => pm.expect(data.results[0].status).to.eql(\"DUPLICATE\"));",
+                  "pm.test(\"Original result preserved\", () => pm.expect(data.results[0].result).to.eql(JSON.parse(pm.collectionVariables.get('posResult'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock after replay",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/inventory/SKU-NUTRI-001"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Stock deducted once\", () => pm.expect(data.locations.find(row => row.locationCode === 'STORE_JKT_01').available).to.eql(Number(pm.collectionVariables.get('posStockBefore')) - 1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 — Operational reports",
+      "item": [
+        {
+          "name": "Inventory summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/command/inventory"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Days of inventory",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/command/days-of-inventory?sku=SKU-NUTRI-001&locationCode=CENTRAL_WH&windowDays=14"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Distribution signals",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/command/distribution-anomalies"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
