@@ -178,6 +178,28 @@ The manual transition endpoint changes serial status/history only; use batch rec
 
 M2 tests cover every state-machine pair, the full API lifecycle, duplicate receive/ship, competing ship/order, ten parallel claims, simultaneous distinct devices, anomaly/non-anomaly cases, exact bigint test-buy evidence, trace limits, random serial format, bulk generation to 5000 units, a forced generator collision against the real database UNIQUE constraint, and sequential seed idempotency. Every HTTP concurrency test calls assertInventoryConsistent(). The foundation API-key test now exercises the implemented public verify endpoint.
 
+## M3: Offline POS sync
+
+After `npm run seed` and `npm run dev`, send a physical sale to the seeded store. Include `x-api-key` when configured. Repeating this exact request returns DUPLICATE with the original result snapshot and no additional stock or serial effects. Use a fresh UUID for each genuinely new sale. Example uses POSIX shell quoting:
+
+```sh
+curl -X POST http://localhost:3000/pos/sync \
+  -H 'Content-Type: application/json' \
+  -d '{"deviceId":"POS-JKT01-A","storeCode":"STORE_JKT_01","transactions":[{"clientTxnId":"a23f8fae-d746-4939-85e4-1c59b0a394a0","occurredAt":"2026-12-02T10:15:00+07:00","paymentMethod":"CASH","totalAmount":450000,"items":[{"sku":"SKU-NUTRI-001","qty":1,"unitPrice":450000}]}]}'
+```
+
+Optionally add `serials: ["SERIAL"]` on the item using a printed IN_WAREHOUSE store serial. Successful serial sales record SOLD once with the offline timestamp and actor `pos:POS-JKT01-A`. Unknown, already sold/verified, produced, or wrong-SKU serials produce serialIssues without rejecting the physical sale. Serial location does not transfer quantity between stores; investigate discrepancies manually.
+
+The envelope accepts 1–200 transactions. Each transaction uses its own database transaction; invalid quantity, SKU, timestamps or amounts return REJECTED while valid neighbors commit. A missing/non-store storeCode rejects all transactions because the store belongs to the envelope. Malformed envelopes return HTTP 400. Transactions allow up to 20 unique SKU items, positive integer quantities, optional unique serials (count <= quantity), and exact IDR integer amounts. Amounts may be safe JSON integers or decimal strings up to PostgreSQL bigint range; totalAmount must equal the item sum.
+
+ACCEPTED exposes `stockAdjustments`, `serialIssues`, `conflicts`, and the same arrays inside `result`. DUPLICATE exposes `result` exactly as saved. The `(deviceId, clientTxnId)` database key is authoritative: a changed valid payload replays the original snapshot. Different devices have independent keys. Rejected transactions do not retain a processed claim and can be corrected/retried. Replay still requires a schema-valid transaction and valid store.
+
+Physical sales take precedence over pending/paid online reservations. When available stock cannot cover the sale, the service cancels pending orders before paid orders, newest first, releasing all items of each victim order. Paid victims have refundRequired=true; refund execution is manual. Stock never goes negative and quarantine is untouched. Any remaining shortage appears in stockAdjustments as shortfall; deducted quantity has an AVAILABLE -> EXTERNAL movement, while missing quantity has a net-zero EXTERNAL -> EXTERNAL POS_DISCREPANCY marker. Every movement references the POS transaction ID.
+
+The fast path uses guarded SQL and a savepoint. Fallback undoes all fast effects/locks, then locks orders by ID, all affected inventory by SKU/location, and units last. Newly discovered reservation candidates trigger the existing bounded whole-transaction retry. Unexpected processing failures roll back that individual transaction and return REJECTED/INTERNAL_ERROR; inspect server logs and retry. No offline cashier client or automatic refund integration is included.
+
+M3 tests cover sequential/parallel duplicate batches, per-transaction rejection and retry, split-brain pending/paid refunds, serial audit timestamps, serial issues, full/partial shortage, absent inventory, multi-item victim release, fallback rollback, exact bigint amounts, API-key protection, and concurrent POS/order lifecycle operations. All HTTP concurrency tests use ephemeral ports, Promise.all fetch requests, and assertInventoryConsistent().
+
 ## Code layout
 
 - `src/app.js`: Express app factory; `src/server.js`: listening process
@@ -186,6 +208,7 @@ M2 tests cover every state-machine pair, the full API lifecycle, duplicate recei
 - `src/lib/` and `src/middleware/`: shared request/error handling
 - `src/modules/inventory/`: routes/validation, transactional business services, SQL repository
 - `src/modules/serial/`: batch/packaging lifecycle, status machine, scan evaluation and trace
+- `src/modules/pos-sync/`: independent offline transactions, replay snapshots, physical-sale reconciliation
 - `db/migrations/`: schema from PRD section 4
 - `scripts/`: migration runner and seed entry point
 - `tests/`: guarded database setup, server helper, foundation tests
