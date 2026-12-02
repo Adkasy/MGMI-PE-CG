@@ -10,7 +10,7 @@ afterEach(async () => { if (server) await server.close(); server = undefined; })
 
 test('demo assets are public while protected APIs still require the key', async () => {
   server = await startServer(createApp({ apiKey: 'web-test-key' }));
-  for (const path of ['/', '/styles.css', '/api.js', '/simulations.js', '/app.js']) {
+  for (const path of ['/', '/styles.css', '/api.js', '/simulations.js', '/presentation.js', '/results.js', '/app.js']) {
     const response = await fetch(`${server.url}${path}`);
     expect(response.status).toBe(200);
     expect(await response.text()).not.toContain('web-test-key');

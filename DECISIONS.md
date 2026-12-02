@@ -155,3 +155,9 @@
 - **Why:** Reviewers should be able to run the API without copying random seed serials or navigating milestone history. Serial/POS flows each receive and sell their own one-unit batch at STORE_JKT_01; each order flow consumes one central unit. Existing data and isolated browser fixtures are preserved. The committed request scripts are checked against real HTTP/PostgreSQL twice to verify fresh reruns, using a small test-only adapter for the exact Postman APIs used.
 - **Rejected alternative:** Resetting stock, hard-coding random serials, adding setup endpoints or Postman runtime dependencies, or describing sequential collection runs as concurrency proof.
 - **Presentation:** Keep the vanilla UI and business requests intact. Short summaries, labeled color badges, and native detail disclosures reduce text density without hiding full responses. No new backend behavior, schema, or application dependency.
+
+## Post-M5 — Structured results and pasted seed serials
+
+- **What:** Render stock comparisons, delivery statuses, verification facts, and separate metadata with a full colored JSON view. Read the existing demoSerials JSON output through a collapsed browser form; only DEMO_POS entries can fill the verification/POS inputs. Preserve read-only serials while a POS payload is retained for replay. Notify the renderer after each completed POS submission so a later network/stock-read error does not discard earlier outcomes.
+- **Why:** Reviewers need readable results and reusable seed serials without adding a database-listing endpoint, exposing internal serial inventories in public assets, or confusing pasted data with live state. JSON token spans use textContent; no HTML interpolation or new dependency is required.
+- **Rejected alternative:** Hard-coded usable serials, automatic claims/sales on selection, changing a saved replay payload, resetting demo data, or treating HTTP 200/ACCEPTED as proof of a clean reconciliation.

@@ -1,51 +1,12 @@
 import { request, requireSuccess } from './api.js';
 import { runRace, runPos, createPosBatch, stock, demoSku } from './simulations.js';
+import { parseSeedSerials, fillSeedSerial } from './presentation.js';
+import { showMessage as show, renderVerify, renderRace as showRace, renderPos, renderSeedList } from './results.js';
 
 const element = (id) => document.getElementById(id);
 const api = (path, options = {}) => request(path, { ...options, apiKey: element('api-key').value.trim() });
 let winningOrder;
 let posBatch;
-
-function show(id, value, error = false, summary) {
-  const node = element(id);
-  node.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
-  node.classList.toggle('error', error);
-  const heading = element(`${id}-summary`);
-  if (!heading) return;
-  const status = typeof value === 'object' ? value.result : undefined;
-  const tone = error || status === 'UNKNOWN' ? 'danger' : summary?.tone ?? (status === 'AUTHENTIC' ? 'success' : status ? 'warning' : 'neutral');
-  const badge = document.createElement('span');
-  badge.className = `badge ${tone}`;
-  badge.textContent = error ? 'Error' : status ?? (tone === 'success' ? 'Selesai' : tone === 'warning' ? 'Perhatian' : 'Info');
-  const text = summary?.text ?? (status ? `Kelayakan klaim: ${value.loyaltyEligible ? 'Ya' : 'Tidak'}` : value.message ?? node.textContent.split('\n')[0]);
-  heading.replaceChildren(badge, document.createTextNode(` ${text}`));
-}
-
-const buckets = (row) => `available ${row.available} / reserved ${row.reserved} / quarantine ${row.quarantine}`;
-
-function showRace(summary) {
-  const lines = [`Sukses: ${summary.success} | Gagal: ${summary.failed}`, `Sebelum: ${buckets(summary.before)}`];
-  if (summary.after) lines.push(`Sesudah: ${buckets(summary.after)}`);
-  if (summary.stockReadError) lines.push(`Gagal membaca stok akhir: ${summary.stockReadError}`);
-  lines.push('', ...summary.requests.map((row) => `#${row.request}: ${row.http} ${row.orderId ?? row.error ?? ''}`));
-  show('race-result', lines.join('\n'), false, {
-    text: `${summary.success} sukses · ${summary.failed} gagal${summary.after ? ` · ${buckets(summary.after)}` : ''}`,
-    tone: summary.success === 1 && !summary.stockReadError ? 'success' : 'warning',
-  });
-}
-
-function showPos(result) {
-  const lines = [`deviceId: ${posBatch.deviceId}`, `clientTxnId: ${posBatch.transactions[0].clientTxnId}`,
-    `Sebelum: ${buckets(result.before)}`, `Kirim 1: ${result.first.results[0].status}`];
-  if (result.second) lines.push(`Kirim 2: ${result.second.results[0].status}`);
-  if (result.after) lines.push(`Sesudah: ${buckets(result.after)}`);
-  lines.push('', `Hasil 1: ${JSON.stringify(result.first.results[0].result ?? result.first.results[0].error)}`);
-  if (result.second) lines.push(`Hasil 2: ${JSON.stringify(result.second.results[0].result ?? result.second.results[0].error)}`);
-  show('pos-result', lines.join('\n'), false, {
-    text: `${result.first.results[0].status}${result.second ? ` → ${result.second.results[0].status}` : ''}${result.after ? ` · Available ${result.before.available} → ${result.after.available}` : ''}`,
-    tone: result.first.results[0].status === 'REJECTED' || result.second?.results[0].status === 'REJECTED' ? 'danger' : 'warning',
-  });
-}
 
 async function busy(formId, resultId, action) {
   const form = element(formId);
@@ -70,7 +31,7 @@ element('verify-form').addEventListener('submit', (event) => {
       serial: element('serial').value, deviceId: 'browser-demo-consumer',
       ...(region ? { region, locationSource: 'DECLARED' } : {}),
     } }));
-    show('verify-result', result);
+    renderVerify(result);
   });
 });
 
@@ -86,6 +47,7 @@ element('race-form').addEventListener('submit', (event) => {
       if (winners.length === 1) winningOrder = winners[0].data.id;
       const summary = {
         before, success: winners.length, failed: responses.length - winners.length,
+        responses,
         requests: responses.map((response, i) => ({ request: i + 1, http: response.status,
           orderId: response.data.id, error: response.data.error?.code })),
       };
@@ -116,8 +78,17 @@ element('pos-form').addEventListener('submit', (event) => {
     try {
       posBatch ??= createPosBatch(element('pos-serial').value);
       element('pos-serial').readOnly = true;
-      const result = await runPos(api, posBatch, showPos);
-      showPos(result);
+      let latest;
+      try {
+        const result = await runPos(api, posBatch, (progress) => {
+          latest = progress;
+          renderPos(progress, posBatch);
+        });
+        renderPos(result, posBatch);
+      } catch (error) {
+        if (!latest) throw error;
+        renderPos({ ...latest, processingError: error.message }, posBatch);
+      }
     } finally { element('new-pos').disabled = false; }
   });
 });
@@ -127,6 +98,23 @@ element('new-pos').addEventListener('click', () => {
   element('pos-serial').value = '';
   element('pos-serial').readOnly = false;
   show('pos-result', 'Transaksi baru siap. Klik kirim untuk menjual satu unit lagi.');
+});
+
+
+function selectSeedSerial(serial) {
+  try {
+    fillSeedSerial(serial, element('serial'), element('pos-serial'));
+    show('seed-status', 'Serial diisi pada form verifikasi dan POS. Belum ada request dikirim.');
+  } catch (error) { show('seed-status', error.message, true); }
+}
+
+element('seed-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  try {
+    const rows = parseSeedSerials(element('seed-json').value);
+    renderSeedList(rows, selectSeedSerial);
+    show('seed-status', 'Data dibaca. Pilih serial DEMO_POS untuk mengisi form.');
+  } catch (error) { show('seed-status', error.message, true); }
 });
 
 function table(id, columns, rows) {
