@@ -1,0 +1,15 @@
+import express from 'express';
+import { config } from './config.js';
+import { errorMiddleware, NotFoundError } from './lib/errors.js';
+import { apiKeyMiddleware } from './middleware/apiKey.js';
+
+export function createApp({ apiKey = config.API_KEY } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(apiKeyMiddleware(apiKey));
+  app.use(express.json());
+  app.get('/health', (req, res) => res.json({ status: 'ok' }));
+  app.use((req, res, next) => next(new NotFoundError('Route not found.')));
+  app.use(errorMiddleware);
+  return app;
+}
