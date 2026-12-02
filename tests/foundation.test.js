@@ -27,7 +27,13 @@ test('API key protects routes and preserves the public verify exception', async 
   } });
   expect((await fetch(`${running.url}/private`, { headers: { 'x-api-key': 'wrong' } })).status).toBe(401);
   expect((await fetch(`${running.url}/private`, { headers: { 'x-api-key': 'test-secret' } })).status).toBe(404);
-  expect((await fetch(`${running.url}/serials/verify`, { method: 'POST' })).status).toBe(404);
+  expect((await fetch(`${running.url}/serials/verify`, { method: 'POST' })).status).toBe(400);
+  const verified = await fetch(`${running.url}/serials/verify`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ serial: 'missing' }),
+  });
+  expect(verified.status).toBe(200);
+  expect((await verified.json()).result).toBe('UNKNOWN');
+  expect((await fetch(`${running.url}/serials/missing/trace`)).status).toBe(401);
   expect((await fetch(`${running.url}/serials/verify`)).status).toBe(401);
 });
 

@@ -2,7 +2,7 @@
 
 Backend take-home assignment for mGanik Group: serialized products, safe omnichannel inventory, and offline POS reconciliation.
 
-Current milestone: **M1 — inventory and orders**. Atomic stock movements, order/payment lifecycles, idempotency, quarantine, and reservation expiry are implemented. Serial operations, POS sync, command center, and UI belong to later milestones.
+Current milestone: **M2 — serial and anti-counterfeit**. Inventory/orders and serialized batch production, receipt, distributor shipment, verification, trace, and test-buy are implemented. POS sync, command center, and UI belong to later milestones.
 
 ## Requirements
 
@@ -52,7 +52,7 @@ npm run dev
 
 Open `http://localhost:3000/health`; expected response: `{"status":"ok"}`. `npm start` runs the server without watch mode.
 
-`npm run seed` still prints the foundation notice and changes no data. The complete demo seed requires later serial services. Use the transactional fixture below for the M1 API demo. There is no browser UI yet.
+`npm run seed` creates the section 10 demo through the serial business services: three distributors, one product, three locations, 120 central warehouse units and 10 ownstore units. One 60-unit pallet ships to Surabaya Jaya; a declared Jakarta test-buy records LEAK_CONFIRMED. Central available stock is then 60 and ownstore stock is 10. Sequential reruns preserve existing lifecycle/stock and do not repeat receipt, shipment, or the seed investigation. Run seed once at a time; it is a local setup script, not an API. There is no browser UI yet.
 
 ## Environment variables
 
@@ -66,15 +66,18 @@ Open `http://localhost:3000/health`; expected response: `{"status":"ok"}`. `npm 
 | `ANOMALY_MIN_DISTANCE_KM` | `100` |
 | `ANOMALY_MAX_SPEED_KMH` | `900` |
 | `ANOMALY_MAX_DEVICES_24H` | `3` |
+| `ANOMALY_DEVICE_WINDOW_HOURS` | `24` |
+| `ANOMALY_MIN_ELAPSED_MINUTES` | `1` |
+| `GEO_MAX_RADIUS_KM` | `150` |
 | `LEAK_MIN_SAMPLE` | `5` |
 | `LEAK_RATIO_THRESHOLD` | `0.2` |
 | `DOI_CRITICAL_DAYS` | `7` |
 | `DOI_LOW_DAYS` | `14` |
 | `DEFAULT_FULFILLMENT_LOCATION` | `CENTRAL_WH` |
 
-Settings are centralized; serial and command-center settings are reserved for later milestones. Invalid environment values fail at startup.
+Settings are centralized; command-center settings are reserved for M4. Invalid environment values fail at startup. Keep the defaults to reproduce the PRD acceptance cases.
 
-When `API_KEY` is set, send it as `x-api-key`. `GET /health` and `POST /serials/verify` are public exceptions; the latter endpoint is not implemented yet. Public static files will be mounted before the key middleware in M5.
+When `API_KEY` is set, send it as `x-api-key`. `GET /health` and `POST /serials/verify` are public exceptions. Trace, transition, batch, shipment, and investigation endpoints require the key. Public static files will be mounted before the key middleware in M5.
 
 ## Migrations and tests
 
@@ -88,7 +91,7 @@ Foundation tests cover health, API key behavior, standard errors, unsafe test da
 
 ## M1 API demo
 
-After migrating the local `mgmi` database, execute this fixture in psql or pgAdmin connected to **mgmi**. It adds five units only if that SKU/location inventory row does not exist; rerunning it never resets existing reservations or replenishes stock.
+For an inventory-only demo without seed, execute this fixture in psql or pgAdmin connected to **mgmi** after migrating. It adds five units only if that SKU/location inventory row does not exist; rerunning it never resets existing reservations or replenishes stock. After seed, use the existing inventory instead; this fixture will not add stock.
 
 ```sql
 BEGIN;
@@ -141,6 +144,40 @@ D2C always starts PENDING_PAYMENT with a TTL; `alreadyPaid: true` is rejected fo
 
 Expiry is lazy when creating orders and when attempting a late payment; the job endpoint supports manual/scheduled invocation without an in-process timer. Multi-item operations lock orders before inventory, with inventory rows ordered by SKU/location. Every successful stock move writes its ledger entry in the same transaction. This prototype does not contact a payment gateway or perform actual refunds.
 
+## M2 API demo
+
+Run `npm run seed` after migration, then `npm run dev`. Seed prints example serials by their current status, a distributor ID, a pallet code, and curl commands. Fresh seed has IN_WAREHOUSE and DISTRIBUTED examples; it does not fabricate sales or consumer claims.
+
+Use a printed DISTRIBUTED serial as SERIAL below. Verification before sale returns NOT_YET_SOLD and cannot claim loyalty. The admin sale transition followed by verification returns AUTHENTIC once, then ALREADY_VERIFIED. These examples use POSIX shell quoting; add `-H 'x-api-key: YOUR_KEY'` to protected requests when configured.
+
+```sh
+curl -X POST http://localhost:3000/serials/verify \
+  -H 'Content-Type: application/json' -d '{"serial":"SERIAL"}'
+curl -X POST http://localhost:3000/units/SERIAL/transition \
+  -H 'Content-Type: application/json' -d '{"to":"SOLD","actor":"admin","note":"Demo retail sale."}'
+curl -X POST http://localhost:3000/serials/verify \
+  -H 'Content-Type: application/json' -d '{"serial":"SERIAL","deviceId":"demo-consumer"}'
+curl http://localhost:3000/serials/SERIAL/trace
+```
+
+| Endpoint | Request / behavior |
+| --- | --- |
+| `POST /batches` | `{ sku, batchCode, quantity, unitsPerCarton, cartonsPerPallet }`; quantity 1–5000; 201 summary with id, counts, sampleSerials, palletCodes; duplicate batchCode is 409 |
+| `POST /batches/:id/receive` | `{ locationCode }`; receives all units and available stock once; replay is 409 ALREADY_RECEIVED |
+| `POST /pallets/:code/ship` | `{ distributorId }`; all units must be IN_WAREHOUSE in one location; guarded available removal and distributor allocation; repeat is 409 |
+| `POST /units/:serial/transition` | `{ to, actor, note? }`; status-only administrative transition; invalid edge is 409 INVALID_TRANSITION with current from/to |
+| `POST /serials/verify` | `{ serial, lat?, lng?, region?, locationSource?, deviceId? }`; always records one scan for a valid request; coordinates must be provided together |
+| `GET /serials/:serial/trace` | Unit, batch/carton/pallet/distributor chain, full status history, latest 20 scans |
+| `POST /investigations/test-buy` | `{ serial, foundRegion, marketplace, observedPriceIdr, listingUrl?, note? }`; records evidence and returns trace plus expectedRegion/foundRegion/leakVerdict |
+
+Serials are normalized with trim/uppercase. Consumer verification returns only serial, result, loyaltyEligible, reasons and optional product; it never exposes internal status, packaging, or distributor. UNKNOWN serials are recorded with a null unit reference. Result priority is UNKNOWN, then SUSPICIOUS, then status: NOT_YET_SOLD, AUTHENTIC, ALREADY_VERIFIED. Only a successful SOLD -> CONSUMER_VERIFIED claim is loyalty eligible.
+
+Scan evaluation and the claim run under the same unit lock and transaction. Impossible travel checks earlier coordinates against configured distance/speed thresholds (elapsed time has a one-minute floor). Device spread counts distinct devices over 24 hours including the current scan; three devices trigger SUSPICIOUS by default. Suspicious scans never claim. Region alone does not block verification; explicit region takes precedence over GPS-derived region and absent location is allowed. These are prototype heuristics, not proof of counterfeiting.
+
+The manual transition endpoint changes serial status/history only; use batch receipt and pallet shipment for quantity movements. Its ownstore shortcut IN_WAREHOUSE -> SOLD requires a `pos:` actor prefix; it does not implement a physical POS transaction or deduct stock. POS quantity reconciliation is M3. Actor labels are caller-supplied prototype audit context. Test-buy records a distributor region mismatch as LEAK_CONFIRMED, the same region as NO_MISMATCH, or no allocation as NOT_ALLOCATED; it never changes unit status.
+
+M2 tests cover every state-machine pair, the full API lifecycle, duplicate receive/ship, competing ship/order, ten parallel claims, simultaneous distinct devices, anomaly/non-anomaly cases, exact bigint test-buy evidence, trace limits, random serial format, bulk generation to 5000 units, a forced generator collision against the real database UNIQUE constraint, and sequential seed idempotency. Every HTTP concurrency test calls assertInventoryConsistent(). The foundation API-key test now exercises the implemented public verify endpoint.
+
 ## Code layout
 
 - `src/app.js`: Express app factory; `src/server.js`: listening process
@@ -148,6 +185,7 @@ Expiry is lazy when creating orders and when attempting a late payment; the job 
 - `src/db/`: pool and transaction helper
 - `src/lib/` and `src/middleware/`: shared request/error handling
 - `src/modules/inventory/`: routes/validation, transactional business services, SQL repository
+- `src/modules/serial/`: batch/packaging lifecycle, status machine, scan evaluation and trace
 - `db/migrations/`: schema from PRD section 4
 - `scripts/`: migration runner and seed entry point
 - `tests/`: guarded database setup, server helper, foundation tests
