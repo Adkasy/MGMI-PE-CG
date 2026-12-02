@@ -119,3 +119,27 @@
 - **What:** Include every distributor; use ratio 0 with no eligible scans. Count qualifying scan events across all history, not distinct units. Filter the ratio to CONSUMER/TEST_BUY/AUDIT with non-null/non-UNKNOWN region. Count confirmedLeaks independently from TEST_BUY result=LEAK_CONFIRMED (the actual M2 storage), not metadata or inferred mismatches. Sort ratio descending, UUID ascending on ties.
 - **Why:** Section 8 explicitly counts scans and defines no time window. LEFT JOIN preserves zero-sample distributors. Confirmed investigation evidence and aggregate location signals are separate measures; no sample means insufficient evidence, not a flag.
 - **Rejected alternative:** Counting POS scans, treating UNKNOWN as a mismatch, deduplicating repeated scans, inventing a rolling window, or inferring a confirmed leak from a consumer mismatch.
+
+## M5 — Isolated browser fixtures and repeat behavior
+
+- **What:** Seed SKU-DEMO-001 at DEMO_RACE (one unit) and DEMO_POS (ten units), using the existing batch creation/receipt services. The normal SKU-NUTRI-001 seed stays unchanged. Stable batch codes make sequential seed reruns preserve stock and the ledger.
+- **Why:** The main seed has 60 warehouse units, so it cannot demonstrate last-unit contention. Isolated fixtures avoid consuming the owner's main stock. No reset endpoint or direct inventory update is needed.
+- **Rejected:** Resetting/truncating stock, overwriting existing reservations, or adding a general-purpose demo setup API.
+- **What:** Repeat races by explicitly cancelling only the winner known to the current page through the existing API. Require an actual 1/0/0 starting fixture and show actual HTTP outcomes and inventory. A reload loses the winner reference; use its displayed ID or the existing expiry workflow. Never silently cancel unrelated orders.
+- **What:** Keep one POS payload/UUID in page memory until an explicit new transaction or reload. Retries replay it, including after a lost response. New transactions consume additional fixture stock; shortages follow existing reconciliation rules. No persistence/offline cashier is introduced.
+- **What:** Serve vanilla web assets before API-key middleware; keep API calls protected and the key in memory only. Render backend strings with textContent. Command tables are independently refreshed snapshots and retain the M4 distinctions for null DOI and scan-event evidence.
+
+## Post-M5 documentation — Current behavior and diagram scope
+
+- **What:** Describe the actual M0–M5 source and migration in ARCHITECTURE.md, retain Mermaid component/state/ER diagrams, and add only two companion HTML/SVG figures: runtime overview and POS reconciliation. Use the owner's selected default diagram-design palette with its documented system-font fallback mode for self-contained offline files. Keep device outbox and serverless deployment explicitly design-only.
+- **Why:** An interview explanation must distinguish implemented guarantees from future design. Two focused figures explain module ownership and the conflict path without repeating the complete schema visually. System fonts keep the deliverables independent of font services; their appearance can vary by machine.
+- **Rejected alternative:** Replacing the required Mermaid diagrams, adding a diagram gallery or runtime dependencies, or implying M5 has a persistent offline client or deployed scheduler.
+- **What:** Disable Git text normalization only for PRODUCT_DEFENSE.md via .gitattributes, and verify the local, staged, and committed SHA-256 against the initial file. The owner explicitly authorized committing the existing document without edits.
+- **Why:** The owner's byte-for-byte preservation requirement includes its CRLF line endings; the normal Windows Git clean filter would otherwise store a different hash.
+- **Rejected alternative:** Editing the document or silently normalizing its line endings while claiming identical bytes.
+
+## Portfolio — Naming and future diagrams
+
+- **What:** Use MGMI in current repository text and the seeded demo product label. Put the standing diagram-design workflow and naming rule in AGENTS.md; keep the PRD's technical requirements unchanged.
+- **Why:** The owner wants a portfolio-safe display name and consistent use of the installed diagram skill for future diagram requests. AGENTS.md owns agent workflow; the PRD owns product requirements.
+- **Rejected alternative:** Repeating the real company name in public-facing project files or adding diagram tooling to application dependencies. Historical Git commits are not rewritten by this change. Existing seeded databases retain their previous product label because seed intentionally preserves existing records.

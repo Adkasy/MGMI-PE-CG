@@ -15,17 +15,24 @@ export async function seed(log = console.log) {
       ('00000000-0000-4000-8000-000000000003', 'Bandung Makmur', 'BANDUNG')
       ON CONFLICT (id) DO NOTHING`, [surabayaDistributorId]);
     await client.query(`INSERT INTO products (sku, name, price_idr, marketplace_safety_buffer)
-      VALUES ('SKU-NUTRI-001', 'mGanik Functional Blend 500g', 450000, 2) ON CONFLICT DO NOTHING`);
+      VALUES ('SKU-NUTRI-001', 'MGMI Functional Blend 500g', 450000, 2) ON CONFLICT DO NOTHING`);
+    await client.query(`INSERT INTO products (sku, name, price_idr)
+      VALUES ('SKU-DEMO-001', 'Isolated browser demo product', 450000) ON CONFLICT DO NOTHING`);
     await client.query(`INSERT INTO locations (code, name, type, region) VALUES
       ('CENTRAL_WH', 'Central warehouse', 'WAREHOUSE', 'JAKARTA'),
       ('HUB_SBY', 'Surabaya hub', 'HUB', 'SURABAYA'),
-      ('STORE_JKT_01', 'Jakarta ownstore', 'STORE', 'JAKARTA') ON CONFLICT DO NOTHING`);
+      ('STORE_JKT_01', 'Jakarta ownstore', 'STORE', 'JAKARTA'),
+      ('DEMO_RACE', 'Isolated race demo', 'WAREHOUSE', 'JAKARTA'),
+      ('DEMO_POS', 'Isolated POS demo', 'STORE', 'JAKARTA') ON CONFLICT DO NOTHING`);
   });
-  for (const [batchCode, quantity, locationCode] of [
-    ['BATCH-DEMO-001', 120, 'CENTRAL_WH'], ['BATCH-POS-001', 10, 'STORE_JKT_01'],
+  for (const [batchCode, quantity, locationCode, sku] of [
+    ['BATCH-DEMO-001', 120, 'CENTRAL_WH', 'SKU-NUTRI-001'],
+    ['BATCH-POS-001', 10, 'STORE_JKT_01', 'SKU-NUTRI-001'],
+    ['BATCH-UI-RACE-001', 1, 'DEMO_RACE', 'SKU-DEMO-001'],
+    ['BATCH-UI-POS-001', 10, 'DEMO_POS', 'SKU-DEMO-001'],
   ]) {
     let batch = (await pool.query('SELECT id FROM batches WHERE batch_code = $1', [batchCode])).rows[0];
-    if (!batch) batch = await createBatch({ sku: 'SKU-NUTRI-001', batchCode, quantity, unitsPerCarton: 12, cartonsPerPallet: 5 });
+    if (!batch) batch = await createBatch({ sku, batchCode, quantity, unitsPerCarton: 12, cartonsPerPallet: 5 });
     const current = (await pool.query('SELECT received_at FROM batches WHERE id = $1', [batch.id])).rows[0];
     if (!current.received_at) await receiveBatch(batch.id, { locationCode });
   }
@@ -45,6 +52,10 @@ export async function seed(log = console.log) {
   log(`curl -X POST http://localhost:3000/serials/verify -H 'Content-Type: application/json' -d '{"serial":"${unit.serial}"}'`);
   log(`curl http://localhost:3000/serials/${unit.serial}/trace`);
   log('Add x-api-key for protected endpoints when API_KEY is set.');
+  const demoSerials = await pool.query(`SELECT DISTINCT ON (location_code) location_code, serial
+    FROM units WHERE sku = 'SKU-DEMO-001' ORDER BY location_code, serial`);
+  log('Browser demo: http://localhost:3000 (SKU-DEMO-001, DEMO_RACE=1, DEMO_POS=10 initially).');
+  log(JSON.stringify({ demoSerials: demoSerials.rows }, null, 2));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
