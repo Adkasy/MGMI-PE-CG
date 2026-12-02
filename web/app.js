@@ -6,10 +6,19 @@ const api = (path, options = {}) => request(path, { ...options, apiKey: element(
 let winningOrder;
 let posBatch;
 
-function show(id, value, error = false) {
+function show(id, value, error = false, summary) {
   const node = element(id);
   node.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
   node.classList.toggle('error', error);
+  const heading = element(`${id}-summary`);
+  if (!heading) return;
+  const status = typeof value === 'object' ? value.result : undefined;
+  const tone = error || status === 'UNKNOWN' ? 'danger' : summary?.tone ?? (status === 'AUTHENTIC' ? 'success' : status ? 'warning' : 'neutral');
+  const badge = document.createElement('span');
+  badge.className = `badge ${tone}`;
+  badge.textContent = error ? 'Error' : status ?? (tone === 'success' ? 'Selesai' : tone === 'warning' ? 'Perhatian' : 'Info');
+  const text = summary?.text ?? (status ? `Kelayakan klaim: ${value.loyaltyEligible ? 'Ya' : 'Tidak'}` : value.message ?? node.textContent.split('\n')[0]);
+  heading.replaceChildren(badge, document.createTextNode(` ${text}`));
 }
 
 const buckets = (row) => `available ${row.available} / reserved ${row.reserved} / quarantine ${row.quarantine}`;
@@ -19,7 +28,10 @@ function showRace(summary) {
   if (summary.after) lines.push(`Sesudah: ${buckets(summary.after)}`);
   if (summary.stockReadError) lines.push(`Gagal membaca stok akhir: ${summary.stockReadError}`);
   lines.push('', ...summary.requests.map((row) => `#${row.request}: ${row.http} ${row.orderId ?? row.error ?? ''}`));
-  show('race-result', lines.join('\n'));
+  show('race-result', lines.join('\n'), false, {
+    text: `${summary.success} sukses · ${summary.failed} gagal${summary.after ? ` · ${buckets(summary.after)}` : ''}`,
+    tone: summary.success === 1 && !summary.stockReadError ? 'success' : 'warning',
+  });
 }
 
 function showPos(result) {
@@ -29,7 +41,10 @@ function showPos(result) {
   if (result.after) lines.push(`Sesudah: ${buckets(result.after)}`);
   lines.push('', `Hasil 1: ${JSON.stringify(result.first.results[0].result ?? result.first.results[0].error)}`);
   if (result.second) lines.push(`Hasil 2: ${JSON.stringify(result.second.results[0].result ?? result.second.results[0].error)}`);
-  show('pos-result', lines.join('\n'));
+  show('pos-result', lines.join('\n'), false, {
+    text: `${result.first.results[0].status}${result.second ? ` → ${result.second.results[0].status}` : ''}${result.after ? ` · Available ${result.before.available} → ${result.after.available}` : ''}`,
+    tone: result.first.results[0].status === 'REJECTED' || result.second?.results[0].status === 'REJECTED' ? 'danger' : 'warning',
+  });
 }
 
 async function busy(formId, resultId, action) {
@@ -123,7 +138,16 @@ function table(id, columns, rows) {
   const body = table.createTBody();
   for (const row of rows) {
     const tr = body.insertRow();
-    for (const [key] of columns) tr.insertCell().textContent = String(row[key] ?? '—');
+    for (const [key] of columns) {
+      const cell = tr.insertCell();
+      if (key === 'alert' || key === 'flagged') {
+        const badge = document.createElement('span');
+        const tone = key === 'alert' ? ({ OK: 'success', LOW: 'warning', CRITICAL: 'danger' }[row[key]] ?? 'neutral') : row[key] ? 'warning' : 'success';
+        badge.className = `badge ${tone}`;
+        badge.textContent = key === 'flagged' ? (row[key] ? 'Perlu ditinjau' : 'Tidak ditandai') : String(row[key]);
+        cell.append(badge);
+      } else cell.textContent = String(row[key] ?? '—');
+    }
   }
   element(id).replaceChildren(rows.length ? table : document.createTextNode('Belum ada data.'));
 }
