@@ -2,7 +2,7 @@
 
 Backend take-home assignment for mGanik Group: serialized products, safe omnichannel inventory, and offline POS reconciliation.
 
-Current milestone: **M0 — foundation**. Only `GET /health` is implemented. Business endpoints, demo data, and the demo UI belong to later milestones.
+Current milestone: **M1 — inventory and orders**. Atomic stock movements, order/payment lifecycles, idempotency, quarantine, and reservation expiry are implemented. Serial operations, POS sync, command center, and UI belong to later milestones.
 
 ## Requirements
 
@@ -52,7 +52,7 @@ npm run dev
 
 Open `http://localhost:3000/health`; expected response: `{"status":"ok"}`. `npm start` runs the server without watch mode.
 
-`npm run seed` currently prints an M0 notice and changes no data. The complete demo seed will use the business services delivered in later milestones. There is no browser demo in M0.
+`npm run seed` still prints the foundation notice and changes no data. The complete demo seed requires later serial services. Use the transactional fixture below for the M1 API demo. There is no browser UI yet.
 
 ## Environment variables
 
@@ -72,7 +72,7 @@ Open `http://localhost:3000/health`; expected response: `{"status":"ok"}`. `npm 
 | `DOI_LOW_DAYS` | `14` |
 | `DEFAULT_FULFILLMENT_LOCATION` | `CENTRAL_WH` |
 
-The business settings are centralized now for later milestones. Invalid environment values fail at startup.
+Settings are centralized; serial and command-center settings are reserved for later milestones. Invalid environment values fail at startup.
 
 When `API_KEY` is set, send it as `x-api-key`. `GET /health` and `POST /serials/verify` are public exceptions; the latter endpoint is not implemented yet. Public static files will be mounted before the key middleware in M5.
 
@@ -82,7 +82,64 @@ When `API_KEY` is set, send it as `x-api-key`. `GET /health` and `POST /serials/
 
 `npm test` uses Vitest and a real PostgreSQL database with a pool of 10 connections. The setup redirects the application pool to `TEST_DATABASE_URL` before importing application code. Both the URL and the connected database must have a name ending in `_test`; database override parameters are rejected. Tests migrate that database and truncate business tables with identity reset before each test. **Test data is disposable.** Never use a database containing data you want to retain as the test target.
 
-M0 tests cover health, API key behavior, standard errors, unsafe test database rejection, migration idempotency, transaction commit/rollback, and bounded retries for PostgreSQL `40001` and `40P01`. Retry tests raise SQLSTATE errors in real PostgreSQL; they do not simulate concurrent requests. Inventory concurrency tests belong to M1.
+Foundation tests cover health, API key behavior, standard errors, unsafe test database rejection, migration idempotency, transaction commit/rollback, and bounded retries for PostgreSQL `40001` and `40P01`. Retry tests raise SQLSTATE errors in real PostgreSQL.
+
+`tests/inventory.concurrency.test.js` starts the app on an ephemeral HTTP port and uses parallel fetch requests against the real database. It covers last-unit contention (10 requests), five units (20 requests), random quantities, both order idempotency keys, payment idempotency, reversed multi-item ordering, marketplace partial rollback, lazy/job expiry, and competing lifecycle/quarantine actions. Every test checks `assertInventoryConsistent()`: reserved equals active order quantities, all buckets are nonnegative, and each bucket equals its net ledger movements.
+
+## M1 API demo
+
+After migrating the local `mgmi` database, execute this fixture in psql or pgAdmin connected to **mgmi**. It adds five units only if that SKU/location inventory row does not exist; rerunning it never resets existing reservations or replenishes stock.
+
+```sql
+BEGIN;
+INSERT INTO products (sku, name, price_idr, marketplace_safety_buffer)
+VALUES ('SKU-NUTRI-001', 'mGanik Functional Blend 500g', 450000, 2)
+ON CONFLICT DO NOTHING;
+INSERT INTO locations (code, name, type, region)
+VALUES ('CENTRAL_WH', 'Central warehouse', 'WAREHOUSE', 'JAKARTA')
+ON CONFLICT DO NOTHING;
+WITH received AS (
+  INSERT INTO inventory (sku, location_code, available)
+  VALUES ('SKU-NUTRI-001', 'CENTRAL_WH', 5)
+  ON CONFLICT DO NOTHING RETURNING sku, location_code, available
+)
+INSERT INTO inventory_movements (sku, location_code, from_bucket, to_bucket, qty, reason)
+SELECT sku, location_code, 'EXTERNAL', 'AVAILABLE', available, 'RECEIVE' FROM received;
+COMMIT;
+```
+
+Start `npm run dev`. These curl examples use POSIX shell quoting; add `-H 'x-api-key: YOUR_KEY'` when API_KEY is set.
+
+```sh
+curl http://localhost:3000/inventory/SKU-NUTRI-001
+curl -X POST http://localhost:3000/orders \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-order-1' \
+  -d '{"channel":"D2C","items":[{"sku":"SKU-NUTRI-001","qty":1}]}'
+# Replace ORDER_ID with the returned id.
+curl -X POST http://localhost:3000/orders/ORDER_ID/pay \
+  -H 'Content-Type: application/json' -d '{"paymentRef":"demo-payment-1","amount":"450000"}'
+curl -X POST http://localhost:3000/orders/ORDER_ID/fulfill
+curl http://localhost:3000/orders/ORDER_ID
+curl -X POST http://localhost:3000/internal/jobs/expire-reservations
+```
+
+The create response is the order with `items` and `payments`. A replay returns 200 with `idempotentReplay: true`; a new order returns 201. Money fields are decimal strings, including totalAmount and unitPriceIdr. Payment accepts a safe integer number or a decimal string and returns `{ payment, refundRequired }`. A refund outcome returns 409 with the payment and refundRequired in `error.details`; it is committed and replayable. Replays reflect the original payment outcome even if the order has since been cancelled or fulfilled.
+
+| Endpoint | Request / behavior |
+| --- | --- |
+| `POST /orders` | `{ channel, externalOrderId?, locationCode?, items: [{ sku, qty }], alreadyPaid? }`; up to 20 unique SKUs; location defaults to CENTRAL_WH |
+| `GET /orders/:id` | Order, items, and payments |
+| `POST /orders/:id/pay` | `{ paymentRef, amount }`; amount must exactly equal totalAmount |
+| `POST /orders/:id/cancel` | Pending or paid only; releases reserved, flags refunds for paid orders |
+| `POST /orders/:id/fulfill` | Paid only; moves reserved outside the system |
+| `POST /internal/jobs/expire-reservations` | Expires up to 100 pending orders; repeat until expired is 0 |
+| `GET /inventory/:sku` | `{ sku, locations: [{ locationCode, available, reserved, quarantine, atp, marketplaceAtp }] }` |
+| `POST /inventory/quarantine` | `{ sku, locationCode, qty, reason }`; available to quarantine |
+| `POST /inventory/release-quarantine` | Same body; quarantine to available |
+
+D2C always starts PENDING_PAYMENT with a TTL; `alreadyPaid: true` is rejected for D2C. Marketplaces (TOKOPEDIA/SHOPEE/TIKTOK) require externalOrderId and always start PAID. Insufficient marketplace stock records OVERSOLD_REFUND_REQUIRED with no partial stock/ledger effect. Safety buffer affects the displayed marketplaceAtp, while reserve uses available as specified in the PRD. Idempotency-Key and (channel, externalOrderId) are database unique keys; use a new key for a new business order. If the supplied keys refer to two different existing orders, the request returns 409 CONFLICT.
+
+Expiry is lazy when creating orders and when attempting a late payment; the job endpoint supports manual/scheduled invocation without an in-process timer. Multi-item operations lock orders before inventory, with inventory rows ordered by SKU/location. Every successful stock move writes its ledger entry in the same transaction. This prototype does not contact a payment gateway or perform actual refunds.
 
 ## Code layout
 
@@ -90,6 +147,7 @@ M0 tests cover health, API key behavior, standard errors, unsafe test database r
 - `src/config.js`: validated environment settings
 - `src/db/`: pool and transaction helper
 - `src/lib/` and `src/middleware/`: shared request/error handling
+- `src/modules/inventory/`: routes/validation, transactional business services, SQL repository
 - `db/migrations/`: schema from PRD section 4
 - `scripts/`: migration runner and seed entry point
 - `tests/`: guarded database setup, server helper, foundation tests
