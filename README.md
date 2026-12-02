@@ -245,4 +245,4 @@ Each report uses one SELECT and changes no business state. Reports are current c
 - `tests/`: guarded database setup, server helper, foundation tests
 - `web/`: public vanilla HTML/CSS and API/simulation/rendering modules; no build step
 
-`PRODUCT_DEFENSE.md` is owned and written by the assignment author. Architecture documentation will be drafted only when requested after M5. Non-trivial implementation choices are recorded in `DECISIONS.md`.
+`PRODUCT_DEFENSE.md` is owned and written by the assignment author. [ARCHITECTURE.md](ARCHITECTURE.md) explains the implemented M0–M5 components, ERD, stock and POS integrity rules, and design-only device/serverless notes. It links two self-contained HTML/SVG companion diagrams in [docs/diagrams/](docs/diagrams/). Non-trivial implementation choices are recorded in `DECISIONS.md`.

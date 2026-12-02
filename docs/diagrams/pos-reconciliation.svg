@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pos-reconciliation-title pos-reconciliation-desc" id="pos-reconciliation-root">
+<title id="pos-reconciliation-title">Physical sale wins, effects apply once</title>
+<desc id="pos-reconciliation-desc">A valid POS sale claims its key, attempts atomic stock deduction, reconciles conflicts if needed, then commits stock, serial history and its replay result.</desc>
+        <defs>
+      <style>#pos-reconciliation-root { --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace; }
+      #pos-reconciliation-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #pos-reconciliation-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#pos-reconciliation-root .diagram-container { overflow-x: visible; }
+}
+      #pos-reconciliation-root .intro, #pos-reconciliation-root .source { font-size: 14px; line-height: 1.6; color: #4f5d75; margin-bottom: 20px; max-width: 900px; }
+      #pos-reconciliation-root .source { margin-top: 20px; margin-bottom: 0; }
+      #pos-reconciliation-root .name { font-family: 'Geist', system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #2d3142; }
+      #pos-reconciliation-root .sub { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 9px; fill: #5a6580; }
+      #pos-reconciliation-root .label { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 8px; fill: #4f5d75; }
+      #pos-reconciliation-root a { color: #2e5aa8; }</style>
+          <marker id="pos-reconciliation-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+<polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+</marker>
+          <marker id="pos-reconciliation-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+<polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+</marker>
+          <marker id="pos-reconciliation-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+<polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+</marker>
+</defs>
+<rect width="1280" height="720" fill="#f5f5f5"/>
+<line x1="216" y1="144" x2="216" y2="200" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#pos-reconciliation-arrow)"/>
+<line x1="304" y1="248" x2="496" y2="248" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#pos-reconciliation-arrow)"/>
+<rect x="380.0" y="224" width="40" height="16" fill="#f5f5f5"/>
+<text class="label" x="400" y="236" text-anchor="middle">YES</text>
+<line x1="216" y1="296" x2="216" y2="360" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#pos-reconciliation-arrow)"/>
+<rect x="232.0" y="320" width="40" height="16" fill="#f5f5f5"/>
+<text class="label" x="252" y="332" text-anchor="middle">NO</text>
+<line x1="640" y1="280" x2="640" y2="344" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#pos-reconciliation-arrow)"/>
+<line x1="728" y1="392" x2="912" y2="392" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#pos-reconciliation-arrow)"/>
+<rect x="800.0" y="368" width="40" height="16" fill="#f5f5f5"/>
+<text class="label" x="820" y="380" text-anchor="middle">YES</text>
+<line x1="640" y1="440" x2="640" y2="532" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#pos-reconciliation-arrow)"/>
+<rect x="652.0" y="480" width="40" height="16" fill="#f5f5f5"/>
+<text class="label" x="672" y="492" text-anchor="middle">NO</text>
+<path d="M 784,564 H 848 Q 856,564 856,556 V 416 Q 856,408 864,408 H 912" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#pos-reconciliation-arrow)"/>
+<line x1="1056" y1="424" x2="1056" y2="532" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#pos-reconciliation-arrow)"/>
+<g>
+<rect x="64" y="80" width="304" height="64" rx="6" fill="#f5f5f5" stroke="#bf4520" stroke-width="1.2"/>
+<text class="name" x="84" y="108">Claim sale key</text>
+<text class="sub" x="84" y="128">INSERT ... ON CONFLICT</text>
+</g>
+<g>
+<polygon points="216,200 304,248 216,296 128,248" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2"/>
+<text class="name" x="216" y="252" text-anchor="middle">New key?</text>
+</g>
+<g>
+<rect x="64" y="360" width="304" height="64" rx="20" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2"/>
+<text class="name" x="84" y="388">DUPLICATE</text>
+<text class="sub" x="84" y="408">Return committed result; no effects</text>
+</g>
+<g>
+<rect x="496" y="216" width="288" height="64" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2"/>
+<text class="name" x="516" y="244">Try all stock deductions</text>
+<text class="sub" x="516" y="264">Guarded UPDATEs under savepoint</text>
+</g>
+<g>
+<polygon points="640,344 728,392 640,440 552,392" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2"/>
+<text class="name" x="640" y="396" text-anchor="middle">All succeed?</text>
+</g>
+<g>
+<rect x="496" y="532" width="288" height="80" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2"/>
+<text class="name" x="516" y="560">Undo fast path; reconcile</text>
+<text class="sub" x="516" y="580">Lock orders, then inventory</text>
+<text class="sub" x="516" y="596">Release victims; record shortfall</text>
+</g>
+<g>
+<rect x="912" y="360" width="288" height="64" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2"/>
+<text class="name" x="932" y="388">Apply optional serials</text>
+<text class="sub" x="932" y="408">CAS + history; report serial issues</text>
+</g>
+<g>
+<rect x="912" y="532" width="288" height="64" rx="20" fill="#f5f5f5" stroke="#bf4520" stroke-width="1.2"/>
+<text class="name" x="932" y="560">Save result and COMMIT</text>
+<text class="sub" x="932" y="580">ACCEPTED; result replays on retry</text>
+</g>
+<line x1="64" y1="656" x2="1216" y2="656" stroke="#bfc0c0"/>
+<text class="sub" x="64" y="684">Diamond: decision. Rectangle: operation. Rounded end: response outcome. Solid arrows: execution order.</text>
+</svg>
