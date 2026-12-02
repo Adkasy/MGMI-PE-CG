@@ -39,11 +39,19 @@ npm test                  # run all tests against TEST_DATABASE_URL
 ## 3. Workflow rules (most important)
 
 1. **Work on exactly ONE milestone at a time**, only the one the user names (e.g. "Kerjain M1"). Do not start the next milestone.
-2. When a milestone is done: run the **full** test suite (`npm test`), make sure it passes, then **STOP and report**. Do not continue "while you're at it".
+2. When a milestone is done: run the **full** test suite (`npm test`), make sure it passes, commit and open a pull request as described below, then **STOP and report**. Do not continue "while you're at it".
 3. Do not implement anything listed under "Out of scope" in `PRD.md`. No bonus features.
 4. If the PRD is ambiguous, choose the **simplest option that preserves the invariants**, and record the decision in `DECISIONS.md`. Do not silently invent behavior.
 5. If you must deviate from the PRD, say so explicitly in your report.
 6. **Language:** reply to the owner in the language they write in (Indonesian). Keep code, code comments, commit messages, error messages, and `README.md` in English.
+
+### Git and pull request ownership
+
+- The agent owns committing the completed milestone, pushing its feature branch, and opening a ready-for-review pull request. This is standing authorization; do not ask the owner to perform these steps or request permission again each session.
+- Reuse a suitable existing milestone branch; otherwise create a `codex/` branch. Never commit milestone work directly to the default branch.
+- Inspect the complete staged diff and exclude secrets, `.env`, `node_modules`, and unrelated changes before committing. Use clear English commit messages.
+- Write an English PR title and description covering the concrete behavior, milestone scope, important SQL/integrity choices, validation results, and material limitations or deviations. Include the PR link in the milestone report.
+- The owner reviews and merges PRs. Do not merge a PR, enable auto-merge, or start the next milestone. In a new session, check the prior PR status before starting another milestone; if it is still open, wait for owner review unless the owner explicitly instructs otherwise.
 
 ### Report format after each milestone
 
