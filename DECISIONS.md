@@ -107,3 +107,15 @@
 - **What:** Lock units after stock, validate canTransition with ownChannel, and CAS eligible IN_WAREHOUSE/DISTRIBUTED units to SOLD with sold_at and history occurred_at from the offline occurredAt, channel POS and actor pos:<deviceId>. Report UNKNOWN_SERIAL, ALREADY_SOLD (including verified units), INVALID_STATUS (produced units), or SKU_MISMATCH without blocking the physical sale. Keep quantity reconciliation at the supplied store independent of serial location, as the PRD specifies.
 - **Why:** A physical sale already happened, but it must not jump state-machine edges or sell another SKU's serial. Offline timestamps can sort before receipt/other recorded events in trace; device clock accuracy is not guaranteed by this prototype.
 - **Rejected alternative:** Rejecting physical sales for suspect serials, overwriting existing sale/claim metadata, inventing a location transfer, or silently advancing PRODUCED units to SOLD.
+
+## M4 — Report shapes, snapshots, and DOI query
+
+- **What:** Return inventory as locations plus per-SKU totals, distribution as distributors. Derive each report from one SELECT snapshot without row locks or writes. DOI requires a single sku/locationCode pair (404 when absent), with a positive integer windowDays up to 36500, defaulting to configurable DOI_WINDOW_DAYS=14. Include movements from now minus the window through now, excluding future timestamps. Null DOI only bypasses day-based alerts; min_stock still applies.
+- **Why:** The PRD leaves response envelopes, missing keys, and window validation unspecified. One query keeps each report internally consistent with concurrent transactional mutations. A bounded window avoids unreasonable PostgreSQL interval inputs, and the default remains the specified 14 days.
+- **Rejected alternative:** Multiple SELECTs with potentially different snapshots, report locks blocking stock operations, unbounded/zero windows, or treating null DOI as zero/infinity. Reports across separate requests are not a shared snapshot.
+
+## M4 — Distribution denominator and confirmed evidence
+
+- **What:** Include every distributor; use ratio 0 with no eligible scans. Count qualifying scan events across all history, not distinct units. Filter the ratio to CONSUMER/TEST_BUY/AUDIT with non-null/non-UNKNOWN region. Count confirmedLeaks independently from TEST_BUY result=LEAK_CONFIRMED (the actual M2 storage), not metadata or inferred mismatches. Sort ratio descending, UUID ascending on ties.
+- **Why:** Section 8 explicitly counts scans and defines no time window. LEFT JOIN preserves zero-sample distributors. Confirmed investigation evidence and aggregate location signals are separate measures; no sample means insufficient evidence, not a flag.
+- **Rejected alternative:** Counting POS scans, treating UNKNOWN as a mismatch, deduplicating repeated scans, inventing a rolling window, or inferring a confirmed leak from a consumer mismatch.

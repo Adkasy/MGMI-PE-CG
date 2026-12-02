@@ -18,6 +18,7 @@ const schema = z.object({
   LEAK_RATIO_THRESHOLD: z.coerce.number().min(0).max(1).default(0.2),
   DOI_CRITICAL_DAYS: positiveInt(7),
   DOI_LOW_DAYS: positiveInt(14),
+  DOI_WINDOW_DAYS: positiveInt(14).refine((days) => days <= 36500),
   DEFAULT_FULFILLMENT_LOCATION: z.string().min(1).default('CENTRAL_WH'),
 });
 

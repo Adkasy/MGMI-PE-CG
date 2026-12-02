@@ -2,7 +2,7 @@
 
 Backend take-home assignment for mGanik Group: serialized products, safe omnichannel inventory, and offline POS reconciliation.
 
-Current milestone: **M2 — serial and anti-counterfeit**. Inventory/orders and serialized batch production, receipt, distributor shipment, verification, trace, and test-buy are implemented. POS sync, command center, and UI belong to later milestones.
+Current milestone: **M4 — Command Center**. Inventory/orders, serial traceability, anti-counterfeit verification, offline POS sync, and command-center summaries are implemented. Browser UI belongs to M5.
 
 ## Requirements
 
@@ -73,9 +73,10 @@ Open `http://localhost:3000/health`; expected response: `{"status":"ok"}`. `npm 
 | `LEAK_RATIO_THRESHOLD` | `0.2` |
 | `DOI_CRITICAL_DAYS` | `7` |
 | `DOI_LOW_DAYS` | `14` |
+| `DOI_WINDOW_DAYS` | `14` (default reporting window, integer 1–36500) |
 | `DEFAULT_FULFILLMENT_LOCATION` | `CENTRAL_WH` |
 
-Settings are centralized; command-center settings are reserved for M4. Invalid environment values fail at startup. Keep the defaults to reproduce the PRD acceptance cases.
+Settings are centralized and overridable by environment variables. Invalid environment values fail at startup. Keep the defaults to reproduce the PRD acceptance cases.
 
 When `API_KEY` is set, send it as `x-api-key`. `GET /health` and `POST /serials/verify` are public exceptions. Trace, transition, batch, shipment, and investigation endpoints require the key. Public static files will be mounted before the key middleware in M5.
 
@@ -200,6 +201,24 @@ The fast path uses guarded SQL and a savepoint. Fallback undoes all fast effects
 
 M3 tests cover sequential/parallel duplicate batches, per-transaction rejection and retry, split-brain pending/paid refunds, serial audit timestamps, serial issues, full/partial shortage, absent inventory, multi-item victim release, fallback rollback, exact bigint amounts, API-key protection, and concurrent POS/order lifecycle operations. All HTTP concurrency tests use ephemeral ports, Promise.all fetch requests, and assertInventoryConsistent().
 
+## M4 Command Center demo
+
+After `npm run seed` and `npm run dev`, inspect these read-only endpoints. Add `-H 'x-api-key: YOUR_KEY'` if API_KEY is configured:
+
+```sh
+curl http://localhost:3000/command/inventory
+curl 'http://localhost:3000/command/days-of-inventory?sku=SKU-NUTRI-001&locationCode=CENTRAL_WH&windowDays=14'
+curl http://localhost:3000/command/distribution-anomalies
+```
+
+Inventory returns `{ locations: [...], totals: [...] }` with available/reserved/quarantine at each SKU/location and summed per SKU. Both collections use the same database statement snapshot, ordered by SKU and location. Only existing inventory rows are included.
+
+Days of inventory requires nonempty sku and locationCode; absent inventory returns 404. windowDays is a positive integer up to 36500, defaulting to DOI_WINDOW_DAYS (14). The response contains available, minStock, outflow, windowDays, avgDailyOutflow, daysOfInventory, and alert. The time window includes its lower boundary through the statement's current time; future-dated entries are excluded. Only movements to EXTERNAL with reason FULFILL, POS_SALE or SHIP_DISTRIBUTOR contribute. POS_DISCREPANCY deductions and net-zero markers do not contribute. DOI uses available stock, excluding reserved/quarantine. Zero outflow yields null DOI; available <= minStock still yields CRITICAL. Otherwise DOI below DOI_CRITICAL_DAYS yields CRITICAL, below DOI_LOW_DAYS yields LOW, and the rest yields OK. With the seed's 60-unit shipment and 60 available centrally, the 14-day window gives DOI 14 / OK while that shipment is in the window.
+
+Distribution returns `{ distributors: [...] }`, including distributors with no scans (counts/ratio 0 and flagged false). Each row contains distributorId, name, region, totalGeolocatedScans, mismatchedScans, mismatchRatio, confirmedLeaks, and flagged. Counts are scan events, including repeated scans, across all recorded history. Only CONSUMER/TEST_BUY/AUDIT scans with a known region enter the ratio; POS, unknown serials, and unallocated units are excluded. Confirmed leaks count TEST_BUY events whose stored result is LEAK_CONFIRMED, independently of location availability. The sample and ratio must both meet LEAK_MIN_SAMPLE / LEAK_RATIO_THRESHOLD to flag. Rows sort by ratio descending, with distributor UUID as a stable tie-breaker. The seed's single confirmed test-buy has ratio 1 but is not flagged at the default minimum sample of 5. These location signals support investigation rather than establish counterfeit verdicts.
+
+Each report uses one SELECT and changes no business state. Reports are current committed snapshots, not a shared snapshot across separate HTTP requests. `tests/command.test.js` covers report totals, known movements, reason/window/location filters, alert boundaries, null DOI, validation, distribution sample/ratio boundaries and ordering, real test-buy evidence, configured thresholds, and API-key protection.
+
 ## Code layout
 
 - `src/app.js`: Express app factory; `src/server.js`: listening process
@@ -209,8 +228,9 @@ M3 tests cover sequential/parallel duplicate batches, per-transaction rejection 
 - `src/modules/inventory/`: routes/validation, transactional business services, SQL repository
 - `src/modules/serial/`: batch/packaging lifecycle, status machine, scan evaluation and trace
 - `src/modules/pos-sync/`: independent offline transactions, replay snapshots, physical-sale reconciliation
+- `src/modules/command/`: read-only stock, DOI alerts, and distribution evidence reports
 - `db/migrations/`: schema from PRD section 4
 - `scripts/`: migration runner and seed entry point
 - `tests/`: guarded database setup, server helper, foundation tests
 
-`PRODUCT_DEFENSE.md` contains headings only and is owned by the assignment author. Architecture documentation will be drafted only when requested after M5. Non-trivial implementation choices are recorded in `DECISIONS.md`.
+`PRODUCT_DEFENSE.md` is owned and written by the assignment author. Architecture documentation will be drafted only when requested after M5. Non-trivial implementation choices are recorded in `DECISIONS.md`.
