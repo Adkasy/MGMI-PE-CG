@@ -2,7 +2,7 @@
 
 Backend take-home assignment for mGanik Group: serialized products, safe omnichannel inventory, and offline POS reconciliation.
 
-Current milestone: **M4 — Command Center**. Inventory/orders, serial traceability, anti-counterfeit verification, offline POS sync, and command-center summaries are implemented. Browser UI belongs to M5.
+Current milestone: **M5 — Minimal browser demo**. Inventory/orders, serial traceability, anti-counterfeit verification, offline POS sync, command-center summaries, and a vanilla browser demo are implemented.
 
 ## Requirements
 
@@ -52,7 +52,18 @@ npm run dev
 
 Open `http://localhost:3000/health`; expected response: `{"status":"ok"}`. `npm start` runs the server without watch mode.
 
-`npm run seed` creates the section 10 demo through the serial business services: three distributors, one product, three locations, 120 central warehouse units and 10 ownstore units. One 60-unit pallet ships to Surabaya Jaya; a declared Jakarta test-buy records LEAK_CONFIRMED. Central available stock is then 60 and ownstore stock is 10. Sequential reruns preserve existing lifecycle/stock and do not repeat receipt, shipment, or the seed investigation. Run seed once at a time; it is a local setup script, not an API. There is no browser UI yet.
+`npm run seed` creates the section 10 demo through the serial business services: three distributors, the main product/three locations, 120 central warehouse units and 10 ownstore units. One 60-unit pallet ships to Surabaya Jaya; a declared Jakarta test-buy records LEAK_CONFIRMED. Central available stock is then 60 and ownstore stock is 10. M5 also seeds a separate SKU-DEMO-001 product with one unit at DEMO_RACE and ten units at DEMO_POS, using batch creation/receipt with the normal ledger. Sequential reruns preserve existing lifecycle/stock and do not repeat receipt, shipment, or the seed investigation. Run seed once at a time; it is a local setup script, not an API.
+
+## M5 browser demo
+
+Run `npm run seed`, then `npm run dev` and open [http://localhost:3000](http://localhost:3000). No build step or extra dependencies are needed. If API_KEY is configured, enter its value in the password field. The key stays in page memory, is sent only in the header for protected requests, and is cleared by reloading; it is never written to browser storage or URLs.
+
+1. **Verify:** copy a serial from the seed output; optionally choose a declared region. Fresh warehouse/distributed units return NOT_YET_SOLD. To demonstrate AUTHENTIC then ALREADY_VERIFIED, copy the DEMO_POS serial into the POS panel, perform that sale, then verify it. loyaltyEligible does not issue loyalty points.
+2. **Race:** select SKU-DEMO-001 and fire ten different D2C orders concurrently with Promise.all. The isolated DEMO_RACE fixture must have available=1, reserved=0, quarantine=0; fresh seed gives exactly one 201 and nine 409 OUT_OF_STOCK responses, then available=0/reserved=1. Click **Batalkan order pemenang** to cancel only this page's winning order via the existing cancel endpoint and repeat. The winner ID is shown. Reloading loses that ID; cancel it through the API if saved, or wait for RESERVE_TTL_MINUTES and call POST /internal/jobs/expire-reservations before rerunning. Seed never resets reservations. Other clients can change the fixture; the page reports actual responses and stock rather than forcing expected results.
+3. **POS:** sends the same single-transaction batch twice in sequence with stable deviceId/clientTxnId and payload. The first run shows ACCEPTED then DUPLICATE and stock 10 -> 9. Clicking again replays that batch (DUPLICATE twice, unchanged stock). **Siapkan transaksi baru** clears the batch and creates a new UUID on the next send; each new sale consumes another unit. Reload also starts a new batch. Optional serials must belong to the demo store; repeated serial sales are reported as serialIssues. Stock exhaustion follows the real POS discrepancy rules rather than replenishing stock. refundRequired marks pending manual action, not an executed refund.
+4. **Command tables:** click **Muat / perbarui tabel**. Inventory and SKU totals include fixture rows; DOI uses the selected SKU/location and a 14-day default window; distribution uses scan events, not distinct units. Null DOI is shown explicitly as no outflow, not zero. confirmedLeaks records test-buy evidence and does not establish distributor wrongdoing. Refresh tables after mutations; separate endpoints can observe different committed snapshots.
+
+Loading, errors and 401 responses appear in each panel; in-flight controls prevent double submission. Demo mutations use the existing protected business APIs. Static assets are public and contain no private serial list, API key or internal verify data. Simulations, API requests and DOM rendering live in separate small JavaScript modules. The UI uses textContent for backend data.
 
 ## Environment variables
 
@@ -78,7 +89,7 @@ Open `http://localhost:3000/health`; expected response: `{"status":"ok"}`. `npm 
 
 Settings are centralized and overridable by environment variables. Invalid environment values fail at startup. Keep the defaults to reproduce the PRD acceptance cases.
 
-When `API_KEY` is set, send it as `x-api-key`. `GET /health` and `POST /serials/verify` are public exceptions. Trace, transition, batch, shipment, and investigation endpoints require the key. Public static files will be mounted before the key middleware in M5.
+When `API_KEY` is set, send it as `x-api-key`. `GET /health`, `POST /serials/verify`, and existing static files from web/ are public exceptions. All other API endpoints still require the key. Static files are mounted before the key middleware; missing assets fall through to normal API/error handling.
 
 ## Migrations and tests
 
@@ -232,5 +243,6 @@ Each report uses one SELECT and changes no business state. Reports are current c
 - `db/migrations/`: schema from PRD section 4
 - `scripts/`: migration runner and seed entry point
 - `tests/`: guarded database setup, server helper, foundation tests
+- `web/`: public vanilla HTML/CSS and API/simulation/rendering modules; no build step
 
 `PRODUCT_DEFENSE.md` is owned and written by the assignment author. Architecture documentation will be drafted only when requested after M5. Non-trivial implementation choices are recorded in `DECISIONS.md`.

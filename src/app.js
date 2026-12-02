@@ -1,4 +1,5 @@
 import express from 'express';
+import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { errorMiddleware, NotFoundError } from './lib/errors.js';
 import { apiKeyMiddleware } from './middleware/apiKey.js';
@@ -10,6 +11,7 @@ import { commandRouter } from './modules/command/routes.js';
 export function createApp({ apiKey = config.API_KEY } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.use(express.static(fileURLToPath(new URL('../web/', import.meta.url))));
   app.use(apiKeyMiddleware(apiKey));
   app.use(express.json());
   app.get('/health', (req, res) => res.json({ status: 'ok' }));

@@ -293,7 +293,7 @@ test('seed creates the M2 demo and a second run has no stock, scan or history ef
   const output = [];
   await seed((line) => output.push(line));
   const before = await seedSnapshot();
-  expect(await batchCounts()).toEqual({ batches: 2, units: 130, cartons: 11, pallets: 3, history: 320 });
+  expect(await batchCounts()).toEqual({ batches: 4, units: 141, cartons: 13, pallets: 5, history: 342 });
   expect((await request('/inventory/SKU-NUTRI-001')).body.locations).toEqual([
     expect.objectContaining({ locationCode: 'CENTRAL_WH', available: 60, reserved: 0 }),
     expect.objectContaining({ locationCode: 'STORE_JKT_01', available: 10, reserved: 0 }),

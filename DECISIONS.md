@@ -119,3 +119,12 @@
 - **What:** Include every distributor; use ratio 0 with no eligible scans. Count qualifying scan events across all history, not distinct units. Filter the ratio to CONSUMER/TEST_BUY/AUDIT with non-null/non-UNKNOWN region. Count confirmedLeaks independently from TEST_BUY result=LEAK_CONFIRMED (the actual M2 storage), not metadata or inferred mismatches. Sort ratio descending, UUID ascending on ties.
 - **Why:** Section 8 explicitly counts scans and defines no time window. LEFT JOIN preserves zero-sample distributors. Confirmed investigation evidence and aggregate location signals are separate measures; no sample means insufficient evidence, not a flag.
 - **Rejected alternative:** Counting POS scans, treating UNKNOWN as a mismatch, deduplicating repeated scans, inventing a rolling window, or inferring a confirmed leak from a consumer mismatch.
+
+## M5 — Isolated browser fixtures and repeat behavior
+
+- **What:** Seed SKU-DEMO-001 at DEMO_RACE (one unit) and DEMO_POS (ten units), using the existing batch creation/receipt services. The normal SKU-NUTRI-001 seed stays unchanged. Stable batch codes make sequential seed reruns preserve stock and the ledger.
+- **Why:** The main seed has 60 warehouse units, so it cannot demonstrate last-unit contention. Isolated fixtures avoid consuming the owner's main stock. No reset endpoint or direct inventory update is needed.
+- **Rejected:** Resetting/truncating stock, overwriting existing reservations, or adding a general-purpose demo setup API.
+- **What:** Repeat races by explicitly cancelling only the winner known to the current page through the existing API. Require an actual 1/0/0 starting fixture and show actual HTTP outcomes and inventory. A reload loses the winner reference; use its displayed ID or the existing expiry workflow. Never silently cancel unrelated orders.
+- **What:** Keep one POS payload/UUID in page memory until an explicit new transaction or reload. Retries replay it, including after a lost response. New transactions consume additional fixture stock; shortages follow existing reconciliation rules. No persistence/offline cashier is introduced.
+- **What:** Serve vanilla web assets before API-key middleware; keep API calls protected and the key in memory only. Render backend strings with textContent. Command tables are independently refreshed snapshots and retain the M4 distinctions for null DOI and scan-event evidence.
