@@ -97,4 +97,4 @@ If `API_KEY` is configured, enter it in the browser or Postman environment; prot
 
 Routes and validation live in `src/modules/*/routes.js` and `schemas.js`; services own transactions; repositories contain SQL. `src/db/tx.js` handles bounded transaction retries. Migrations are in `db/migrations/`, setup scripts in `scripts/`, and the vanilla demo in `web/`.
 
-[API reference](docs/API.md) contains complete environment settings, endpoint details, curl examples, and the optional inventory SQL fixture. [Product Defense](PRODUCT_DEFENSE.md) is owned by the assignment author.
+[API reference](docs/API.md) explains each endpoint in separate purpose, input, and result columns, with a reading guide for URL parameters and common terms. It also contains complete environment settings, curl examples, and the optional inventory SQL fixture. [Product Defense](PRODUCT_DEFENSE.md) is owned by the assignment author.
