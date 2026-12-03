@@ -9,7 +9,8 @@ export async function runPostmanWalkthrough(baseUrl, apiKey = '') {
   const collection = JSON.parse(await readFile(new URL('../docs/postman/MGMI.postman_collection.json', import.meta.url)));
   const environment = JSON.parse(await readFile(new URL('../docs/postman/Local.postman_environment.json', import.meta.url)));
   if (!collection.info.schema.endsWith('/v2.1.0/collection.json')) throw new Error('Expected collection v2.1.');
-  const values = new Map(environment.values.map(({ key, value }) => [key, value]));
+  const values = new Map((collection.variable ?? []).map(({ key, value }) => [key, value]));
+  for (const { key, value } of environment.values) values.set(key, value);
   values.set('baseUrl', baseUrl);
   values.set('apiKey', apiKey);
   const replaceIn = (text) => text.replace(/\{\{([^}]+)\}\}/g, (_, key) => {

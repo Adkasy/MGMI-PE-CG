@@ -161,3 +161,9 @@
 - **What:** Render stock comparisons, delivery statuses, verification facts, and separate metadata with a full colored JSON view. Read the existing demoSerials JSON output through a collapsed browser form; only DEMO_POS entries can fill the verification/POS inputs. Preserve read-only serials while a POS payload is retained for replay. Notify the renderer after each completed POS submission so a later network/stock-read error does not discard earlier outcomes.
 - **Why:** Reviewers need readable results and reusable seed serials without adding a database-listing endpoint, exposing internal serial inventories in public assets, or confusing pasted data with live state. JSON token spans use textContent; no HTML interpolation or new dependency is required.
 - **Rejected alternative:** Hard-coded usable serials, automatic claims/sales on selection, changing a saved replay payload, resetting demo data, or treating HTTP 200/ACCEPTED as proof of a clean reconciliation.
+
+## Post-M5 — Complete Postman endpoint coverage
+
+- **What:** Extend the walkthrough to all 21 documented endpoints with separate HUB_SBY batches for quarantine, cancellation, shipment, and test-buy. Check endpoint coverage and execute every request twice against real HTTP/PostgreSQL, reconciling inventory after each run.
+- **Why:** The original three-flow walkthrough omitted useful review and learning requests. Dedicated fixtures preserve existing stock; the stable seeded distributor ID is an editable collection variable. The expiry request accepts zero results and documents its database-wide scope.
+- **Rejected alternative:** Changing reservation TTLs or database timestamps for a demo, resetting data, adding endpoints or dependencies, or claiming the sequential collection proves concurrency or positive expiry behavior.

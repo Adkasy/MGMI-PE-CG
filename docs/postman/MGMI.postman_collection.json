@@ -2,7 +2,7 @@
   "info": {
     "name": "MGMI — Recruiter walkthrough",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Run all folders in order after migration and seed. Health initializes fresh run IDs. Uses the local application database and writes real demo data. Serial and POS fixtures replenish only their own one-unit sales; each full run fulfills one central warehouse unit. Sequential requests demonstrate lifecycle/idempotency, not concurrency. See docs/postman/README.md."
+    "description": "Run every numbered folder after migration and seed. Covers all 21 backend endpoints through complete examples. Health initializes fresh run IDs. Requests write real local demo data without resetting records. Serial/POS fixtures support their own sales; each full run consumes one CENTRAL_WH unit and leaves one additional available unit at HUB_SBY. The expiry job can release other expired orders. Sequential walkthroughs do not replace concurrency tests. See docs/postman/README.md."
   },
   "auth": {
     "type": "apikey",
@@ -24,7 +24,14 @@
       }
     ]
   },
-  "variable": [],
+  "variable": [
+    {
+      "key": "surabayaDistributorId",
+      "value": "00000000-0000-4000-8000-000000000001",
+      "type": "string",
+      "description": "Surabaya Jaya UUID created by npm run seed. Adjust only when using different master data."
+    }
+  ],
   "item": [
     {
       "name": "00 — Start here",
@@ -740,7 +747,593 @@
       ]
     },
     {
-      "name": "04 — Operational reports",
+      "name": "04 — Stock holds, cancellation, and expiry",
+      "description": "Use a new one-unit batch at HUB_SBY. Quarantine and release it, reserve and cancel an unpaid order, then invoke the expiry job. The job need not expire anything on a fresh demo; actual TTL expiry is covered by automated tests.",
+      "item": [
+        {
+          "name": "Create stock-action fixture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/batches",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-NUTRI-001\",\n  \"batchCode\": \"POSTMAN-holds-{{runId}}\",\n  \"quantity\": 1,\n  \"unitsPerCarton\": 1,\n  \"cartonsPerPallet\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.expect(pm.response.code).to.eql(201));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('holdBatchId', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Receive fixture at Surabaya hub",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/batches/{{holdBatchId}}/receive",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locationCode\": \"HUB_SBY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Received one unit\", () => pm.expect(data.receivedUnits).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock before quarantine",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/inventory/SKU-NUTRI-001",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "const hub = data.locations.find(row => row.locationCode === 'HUB_SBY');",
+                  "pm.test(\"At least one available unit\", () => pm.expect(hub.available >= 1).to.eql(true));",
+                  "pm.collectionVariables.set('holdAvailableBefore', hub.available);",
+                  "pm.collectionVariables.set('holdQuarantineBefore', hub.quarantine);",
+                  "pm.collectionVariables.set('holdReservedBefore', hub.reserved);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quarantine one unit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/quarantine",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-NUTRI-001\",\n  \"locationCode\": \"HUB_SBY\",\n  \"qty\": 1,\n  \"reason\": \"Postman inspection {{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "const hub = data.locations.find(row => row.locationCode === 'HUB_SBY');",
+                  "pm.test(\"Available stock matches\", () => pm.expect(hub.available).to.eql(Number(pm.collectionVariables.get('holdAvailableBefore')) - 1));",
+                  "pm.test(\"Quarantine matches\", () => pm.expect(hub.quarantine).to.eql(Number(pm.collectionVariables.get('holdQuarantineBefore')) + 1));",
+                  "pm.test(\"Reserved returns to baseline\", () => pm.expect(hub.reserved).to.eql(Number(pm.collectionVariables.get('holdReservedBefore'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read quarantined stock",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/inventory/SKU-NUTRI-001",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "const hub = data.locations.find(row => row.locationCode === 'HUB_SBY');",
+                  "pm.test(\"Available stock matches\", () => pm.expect(hub.available).to.eql(Number(pm.collectionVariables.get('holdAvailableBefore')) - 1));",
+                  "pm.test(\"Quarantine matches\", () => pm.expect(hub.quarantine).to.eql(Number(pm.collectionVariables.get('holdQuarantineBefore')) + 1));",
+                  "pm.test(\"Reserved returns to baseline\", () => pm.expect(hub.reserved).to.eql(Number(pm.collectionVariables.get('holdReservedBefore'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Release inspected unit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/release-quarantine",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-NUTRI-001\",\n  \"locationCode\": \"HUB_SBY\",\n  \"qty\": 1,\n  \"reason\": \"Postman inspection complete {{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "const hub = data.locations.find(row => row.locationCode === 'HUB_SBY');",
+                  "pm.test(\"Available stock matches\", () => pm.expect(hub.available).to.eql(Number(pm.collectionVariables.get('holdAvailableBefore'))));",
+                  "pm.test(\"Quarantine matches\", () => pm.expect(hub.quarantine).to.eql(Number(pm.collectionVariables.get('holdQuarantineBefore'))));",
+                  "pm.test(\"Reserved returns to baseline\", () => pm.expect(hub.reserved).to.eql(Number(pm.collectionVariables.get('holdReservedBefore'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create order to cancel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "postman-cancel-{{runId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"D2C\",\n  \"locationCode\": \"HUB_SBY\",\n  \"items\": [\n    {\n      \"sku\": \"SKU-NUTRI-001\",\n      \"qty\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.expect(pm.response.code).to.eql(201));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('cancelOrderId', data.id);",
+                  "pm.test(\"Order holds stock\", () => pm.expect(data.status).to.eql(\"PENDING_PAYMENT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel unpaid order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{cancelOrderId}}/cancel",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Cancelled\", () => pm.expect(data.status).to.eql(\"CANCELLED\"));",
+                  "pm.test(\"No refund for unpaid order\", () => pm.expect(data.refundRequired).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock restored after cancellation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/inventory/SKU-NUTRI-001",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "const hub = data.locations.find(row => row.locationCode === 'HUB_SBY');",
+                  "pm.test(\"Available stock matches\", () => pm.expect(hub.available).to.eql(Number(pm.collectionVariables.get('holdAvailableBefore'))));",
+                  "pm.test(\"Quarantine matches\", () => pm.expect(hub.quarantine).to.eql(Number(pm.collectionVariables.get('holdQuarantineBefore'))));",
+                  "pm.test(\"Reserved returns to baseline\", () => pm.expect(hub.reserved).to.eql(Number(pm.collectionVariables.get('holdReservedBefore'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Run reservation expiry job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/jobs/expire-reservations",
+            "description": "Expires up to 100 already-expired unpaid orders across the database, not just this walkthrough. Zero is expected when nothing is expired. No wait or clock changes are performed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Returns a bounded expired count\", () => pm.expect(Number.isInteger(data.expired) && data.expired >= 0 && data.expired <= 100).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 — Distributor shipment and test-buy",
+      "description": "Create a two-unit pallet at HUB_SBY, ship to seeded Surabaya Jaya, trace it, record a Jakarta test-buy, then administratively record one retail sale. The manual status change does not deduct owned stock again.",
+      "item": [
+        {
+          "name": "Create distribution batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/batches",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-NUTRI-001\",\n  \"batchCode\": \"POSTMAN-distribution-{{runId}}\",\n  \"quantity\": 2,\n  \"unitsPerCarton\": 2,\n  \"cartonsPerPallet\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.expect(pm.response.code).to.eql(201));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('distributionBatchId', data.id);",
+                  "pm.collectionVariables.set('distributionSerial', data.sampleSerials[0]);",
+                  "pm.collectionVariables.set('distributionPallet', data.palletCodes[0]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Receive distribution batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/batches/{{distributionBatchId}}/receive",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locationCode\": \"HUB_SBY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Received both units\", () => pm.expect(data.receivedUnits).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ship pallet to Surabaya Jaya",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/pallets/{{distributionPallet}}/ship",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"distributorId\": \"{{surabayaDistributorId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Shipped both units\", () => pm.expect(data.shippedUnits).to.eql(2));",
+                  "pm.test(\"Allocated to seeded distributor\", () => pm.expect(data.distributorId).to.eql(pm.collectionVariables.get('surabayaDistributorId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trace distributed serial",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/serials/{{distributionSerial}}/trace",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Distributed status\", () => pm.expect(data.status).to.eql(\"DISTRIBUTED\"));",
+                  "pm.test(\"Expected distributor region\", () => pm.expect(data.distributor.region).to.eql(\"SURABAYA\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record Jakarta test-buy evidence",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/investigations/test-buy",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serial\": \"{{distributionSerial}}\",\n  \"foundRegion\": \"JAKARTA\",\n  \"marketplace\": \"SHOPEE\",\n  \"observedPriceIdr\": \"400000\",\n  \"listingUrl\": \"https://example.com/mgmi-review-{{runId}}\",\n  \"note\": \"Fictional Postman test-buy evidence.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Region difference is a signal\", () => pm.expect(data.leakVerdict).to.eql(\"REGION_MISMATCH\"));",
+                  "pm.test(\"Expected region\", () => pm.expect(data.expectedRegion).to.eql(\"SURABAYA\"));",
+                  "pm.test(\"Reported region\", () => pm.expect(data.foundRegion).to.eql(\"JAKARTA\"));",
+                  "pm.test(\"Test-buy does not sell the unit\", () => pm.expect(data.status).to.eql(\"DISTRIBUTED\"));",
+                  "pm.test(\"Evidence scan recorded\", () => pm.expect(data.scans.some(scan => scan.source === 'TEST_BUY' && scan.result === 'REGION_MISMATCH')).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record administrative retail sale",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/units/{{distributionSerial}}/transition",
+            "description": "Updates status/history only. Distributor shipment already removed owned stock. This endpoint is not a payment or POS transaction.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": \"SOLD\",\n  \"actor\": \"admin\",\n  \"note\": \"Postman distributor retail sale; no owned stock deduction.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Unit sold\", () => pm.expect(data.status).to.eql(\"SOLD\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trace sale and retained evidence",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/serials/{{distributionSerial}}/trace",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Sale retained\", () => pm.expect(data.status).to.eql(\"SOLD\"));",
+                  "pm.test(\"Sale history recorded\", () => pm.expect(data.history.some(event => event.fromStatus === 'DISTRIBUTED' && event.toStatus === 'SOLD')).to.eql(true));",
+                  "pm.test(\"Test-buy evidence retained\", () => pm.expect(data.scans.some(scan => scan.source === 'TEST_BUY' && scan.result === 'REGION_MISMATCH')).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 — Operational reports",
       "item": [
         {
           "name": "Inventory summary",
