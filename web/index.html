@@ -47,13 +47,16 @@
 				<div id="seed-list"></div>
 			</details>
 			<div class="panels">
-				<section class="anti-counterfeit" aria-labelledby="verify-title">
-					<p class="eyebrow">01 / ANTI-COUNTERFEIT</p>
-					<h2 id="verify-title">Verifikasi Serial — 2 Layer</h2>
-					<p>
+				<details class="accordion-panel anti-counterfeit">
+					<summary>
+						<span class="eyebrow">01 / ANTI-COUNTERFEIT</span>
+						<span class="accordion-title" id="verify-title">Verifikasi Serial — 2 Layer</span>
+						<span class="accordion-description">
 						Layer 1 mengecek serial. Layer 2 mensimulasikan claim dengan serial
 						yang sama.
-					</p>
+						</span>
+					</summary>
+					<section class="accordion-content" aria-labelledby="verify-title">
 					<div class="anti-layer">
 						<p class="eyebrow">LAYER 1 / CEK PRODUK</p>
 						<h3>Cek apakah serial terdaftar</h3>
@@ -137,14 +140,18 @@
 							</p>
 						</div>
 					</div>
-				</section>
-				<section aria-labelledby="race-title">
-					<p class="eyebrow">02 / CONCURRENCY</p>
-					<h2 id="race-title">Uji Konkurensi Stok</h2>
-					<p>
+					</section>
+				</details>
+				<details class="accordion-panel concurrency-panel">
+					<summary>
+						<span class="eyebrow">02 / CONCURRENCY</span>
+						<span class="accordion-title" id="race-title">Uji Konkurensi Stok</span>
+						<span class="accordion-description">
 						<span class="chip">DEMO_RACE</span> Mulai dengan 1 available, 0
 						reserved, 0 quarantine.
-					</p>
+						</span>
+					</summary>
+					<section class="accordion-content" aria-labelledby="race-title">
 					<form id="race-form">
 						<label
 							>SKU demo<select id="race-sku">
@@ -186,14 +193,18 @@ Target: 1 sukses, 9 OUT_OF_STOCK; available 0 / reserved 1.</pre
 							</details>
 						</div>
 					</div>
-				</section>
-				<section aria-labelledby="pos-title">
-					<p class="eyebrow">03 / IDEMPOTENCY</p>
-					<h2 id="pos-title">Sinkronisasi POS</h2>
-					<p>
+					</section>
+				</details>
+				<details class="accordion-panel pos-panel">
+					<summary>
+						<span class="eyebrow">03 / IDEMPOTENCY</span>
+						<span class="accordion-title" id="pos-title">Sinkronisasi POS</span>
+						<span class="accordion-description">
 						<span class="chip">DEMO_POS</span> Stok awal 10 unit. Satu transaksi
 						menjual 1 unit.
-					</p>
+						</span>
+					</summary>
+					<section class="accordion-content" aria-labelledby="pos-title">
 					<form id="pos-form">
 						<label
 							>Serial toko demo (opsional)<input
@@ -229,11 +240,16 @@ Target: ACCEPTED lalu DUPLICATE; stok berkurang sekali.</pre
 							Klik ulang untuk replay. Transaksi baru menjual satu unit lagi.
 						</p>
 					</div>
-				</section>
+					</section>
+				</details>
 			</div>
-			<section class="command" aria-labelledby="command-title">
-				<p class="eyebrow">04 / COMMAND CENTER</p>
-				<h2 id="command-title">Ringkasan operasional</h2>
+			<details class="accordion-panel command-panel">
+				<summary>
+					<span class="eyebrow">04 / COMMAND CENTER</span>
+					<span class="accordion-title" id="command-title">Ringkasan operasional</span>
+					<span class="accordion-description">Stok, DOI, dan anomali distribusi.</span>
+				</summary>
+				<section class="accordion-content command" aria-labelledby="command-title">
 				<form id="command-form" class="filters">
 					<label
 						>SKU<input id="command-sku" value="SKU-NUTRI-001" required
@@ -270,7 +286,8 @@ Target: ACCEPTED lalu DUPLICATE; stok berkurang sekali.</pre
 					Sampel dihitung per unit unik. Flag adalah sinyal investigasi, bukan
 					bukti pelanggaran.
 				</p>
-			</section>
+				</section>
+			</details>
 			<footer>MGMI · Demo backend lokal</footer>
 		</main>
 	</body>
