@@ -31,7 +31,6 @@ element('check-form').addEventListener('submit', (event) => {
       serial: element('serial').value, deviceId: 'browser-demo-consumer',
       ...(region ? { region, locationSource: 'DECLARED' } : {}),
     } }));
-    element('claim-serial').value = element('serial').value.trim();
     renderCheck(result);
   });
 });
@@ -116,8 +115,7 @@ element('new-pos').addEventListener('click', () => {
 function selectSeedSerial(serial) {
   try {
     fillSeedSerial(serial, element('serial'), element('pos-serial'));
-    element('claim-serial').value = serial;
-    show('seed-status', 'Serial diisi pada form cek, claim, dan POS. Belum ada request dikirim.');
+    show('seed-status', 'Serial diisi pada form cek dan POS. Field claim tetap terpisah.');
   } catch (error) { show('seed-status', error.message, true); }
 }
 
