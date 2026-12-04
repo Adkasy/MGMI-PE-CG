@@ -7,7 +7,6 @@ const element = (id) => document.getElementById(id);
 const api = (path, options = {}) => request(path, { ...options, apiKey: element('api-key').value.trim() });
 let winningOrder;
 let posBatch;
-let checkedSerial;
 
 async function busy(formId, resultId, action) {
   const form = element(formId);
@@ -32,9 +31,6 @@ element('check-form').addEventListener('submit', (event) => {
       serial: element('serial').value, deviceId: 'browser-demo-consumer',
       ...(region ? { region, locationSource: 'DECLARED' } : {}),
     } }));
-    checkedSerial = element('serial').value.trim();
-    element('claim-serial').value = checkedSerial;
-    element('claim-button').disabled = result.result !== 'REGISTERED';
     renderCheck(result);
   });
 });
@@ -46,9 +42,6 @@ element('claim-form').addEventListener('submit', (event) => {
     const result = requireSuccess(await request('/serials/claim', { body: {
       serial, deviceId: 'browser-demo-consumer',
     } }));
-    if (checkedSerial && serial.trim().toUpperCase() === checkedSerial.trim().toUpperCase()) {
-      element('claim-button').disabled = result.result === 'CLAIMED' || result.result === 'ALREADY_CLAIMED';
-    }
     renderClaim(result);
   });
 });
@@ -122,10 +115,7 @@ element('new-pos').addEventListener('click', () => {
 function selectSeedSerial(serial) {
   try {
     fillSeedSerial(serial, element('serial'), element('pos-serial'));
-    element('claim-serial').value = serial;
-    element('claim-button').disabled = true;
-    checkedSerial = undefined;
-    show('seed-status', 'Serial diisi pada form cek, claim, dan POS. Belum ada request dikirim.');
+    show('seed-status', 'Serial diisi pada form cek dan POS. Field claim tetap terpisah.');
   } catch (error) { show('seed-status', error.message, true); }
 }
 
