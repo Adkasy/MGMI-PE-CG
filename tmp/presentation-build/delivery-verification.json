@@ -1,0 +1,43 @@
+{
+  "url": "https://docs.google.com/presentation/d/1X1YIGKBs3l6T-ICgrRxFzTYTBdB2PE9N7N_khPHfpno/edit",
+  "slideCount": 14,
+  "nativeTableSlides": [
+    4,
+    9,
+    10,
+    13,
+    14
+  ],
+  "speakerNotesPresent": true,
+  "nativeSlidePreviewsInspected": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "codeCommit": "17cddd3",
+  "tests": {
+    "passed": 200,
+    "failed": 0,
+    "skipped": 0,
+    "files": 11,
+    "date": "2026-12-03"
+  },
+  "timing": {
+    "allocatedSeconds": 555,
+    "narrationWords": 931,
+    "model": "931 words; 105–120 words/minute plus pauses fits 10 minutes; presenter rehearsal still determines delivery speed"
+  },
+  "contentBoundary": "Four product-defense cases; three runnable flows; no command-center section; target UIs explicitly labeled.",
+  "output": "Google Slides native editable"
+}
