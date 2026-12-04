@@ -1,0 +1,100 @@
+[
+  {
+    "slide": 1,
+    "secs": 20,
+    "narration": "Saya akan membahas assignment ini dalam dua bagian. Pertama, keputusan produk untuk empat masalah operasional. Kedua, tiga alur backend yang sudah berjalan, beserta bukti integritas datanya. Prototype ini menjadi fondasi untuk menguji keputusan tersebut sebelum digunakan dalam operasi nyata.",
+    "sources": "PDF assignment, bab 3–5; PRD.md bagian 1–2.",
+    "extra": "Target total 9:15, cadangan 0:45. Appendix hanya untuk Q&A."
+  },
+  {
+    "slide": 2,
+    "secs": 65,
+    "narration": "Kasus pertama adalah produk yang dialokasikan ke satu wilayah, lalu muncul di wilayah lain dengan harga lebih rendah. Saya memberi identitas pada setiap unit dan menghubungkannya dengan karton, pallet, serta distributor asal. Dengan begitu, temuan serial bisa ditelusuri ke pengiriman yang tercatat. Namun, lokasi berbeda belum membuktikan distributor melanggar. Konsumen dapat membawa produk ke kota lain atau terjadi penjualan ulang di tahap berikutnya. Karena itu, mismatch membuka investigasi dan tidak memicu sanksi otomatis. Trade-off utamanya adalah disiplin pencatatan: penelusuran hanya sedalam bukti yang tersedia. Saya ukur cakupan pelacakan dan waktu identifikasi asal. Selanjutnya, identitas unit yang sama juga menjadi dasar pembahasan loyalty.",
+    "sources": "PRODUCT_DEFENSE.md Kasus 1; src/modules/serial/service.js traceSerial/testBuy; src/modules/serial/repo.js traceUnit.",
+    "extra": "UI adalah ilustrasi target. Prototype memiliki agregasi tetap, trace distributor, dan test-buy REGION_MISMATCH; belum memiliki penerusan outlet, reaggregation, atau case management."
+  },
+  {
+    "slide": 3,
+    "secs": 65,
+    "narration": "Pada loyalty, risiko utamanya adalah kasir atau pihak lain memfoto QR sebelum produk dibeli. Status SOLD saja belum cukup: orang yang menyimpan foto dapat mendahului pembeli setelah checkout. Rancangan saya memakai QR publik untuk pengecekan, lalu kode rahasia di balik segel untuk klaim reward melalui akun konsumen. Klaim dan ledger poin harus atomik, dengan satu klaim berhasil per unit. Di retailer tanpa integrasi POS, kode tersembunyi dan pemeriksaan risiko menjadi dasar penilaian, dengan bukti pembelian tambahan jika diperlukan. Konsekuensinya adalah biaya kemasan, friksi, dan jalur bantuan saat sengketa. Layar ini adalah rancangan target. Prototype baru menunjukkan verifikasi status satu kali dan belum menjalankan sistem poin.",
+    "sources": "PRODUCT_DEFENSE.md Kasus 2; ARCHITECTURE.md bagian 6; src/modules/serial/service.js verifySerial/claimUnit.",
+    "extra": "Prototype verify masih menggabungkan pengecekan dan klaim status CONSUMER_VERIFIED. deviceId opsional, bukan identitas pembeli. Kode rahasia, akun, ledger poin, dan claim endpoint terpisah belum tersedia."
+  },
+  {
+    "slide": 4,
+    "secs": 65,
+    "narration": "Kasus marketing memiliki dua pertanyaan yang berbeda. Pertama, pembelian mana yang bisa dihubungkan dengan kampanye. Kedua, apakah kampanye menambah penjualan. Untuk pertanyaan pertama, iklan mengarah ke penawaran brand yang disimpan sebelum pembelian. Setelah membeli di Indomaret, konsumen mengirim struk dan kode produk untuk validasi. Kita tidak mengasumsikan integrasi dengan kasir retailer. Untuk dampak tambahan, saya membandingkan wilayah dengan tambahan iklan dan wilayah kontrol, sambil menjaga stok, promo, dan mekanisme klaim sebanding. Jika hanya data klaim tersedia, hasilnya disebut perubahan klaim tervalidasi, bukan seluruh penjualan retailer. Trade-off-nya adalah biaya pemeriksaan dan bias partisipasi. Seluruh alur marketing ini masih berupa rancangan produk.",
+    "sources": "PRODUCT_DEFENSE.md Kasus 3; PDF assignment bab 3 kasus 3; https://research.google/pubs/measuring-ad-effectiveness-using-geo-experiments/",
+    "extra": "Tidak ada angka lift, ROI, atau hasil pilot yang diklaim. Reward adalah penawaran brand pascapembelian, bukan diskon kasir. Metode eksperimen merujuk Google Research; desain program adalah usulan project."
+  },
+  {
+    "slide": 5,
+    "secs": 65,
+    "narration": "Ketika toko offline, kasir bisa menyerahkan unit terakhir sementara server menerima reservasi online untuk unit yang sama. Jika keduanya bebas menjual stok yang sama tanpa komunikasi, stok global realtime tidak dapat dijamin. Pencegahannya adalah hak jual yang dipisahkan, misalnya kuota offline, dan penghentian routing online saat data toko terlalu lama tidak diperbarui. Ketika konflik tetap terjadi, penjualan fisik dicatat sebagai fakta. Rancangan operasional mengutamakan pemenuhan alternatif sebelum pembatalan dan refund. Prototype sekarang langsung merekonsiliasi reservasi: order belum dibayar diprioritaskan untuk dibatalkan, lalu yang sudah dibayar ditandai perlu refund. Klien offline dan eksekusi pemulihan pelanggan belum dibangun. Berikutnya saya tunjukkan fondasi kode yang mendukung rekonsiliasi tersebut.",
+    "sources": "PRODUCT_DEFENSE.md Kasus 4; ARCHITECTURE.md bagian 7 dan 10; src/modules/pos-sync/service.js.",
+    "extra": "Outbox, kuota, heartbeat, routing alternatif, dan refund aktual merupakan rancangan target. UI antrean adalah ilustrasi rancangan."
+  },
+  {
+    "slide": 6,
+    "secs": 40,
+    "narration": "Bagian kedua berfokus pada tiga alur runnable. Saya memakai modular monolith agar transaksi bisnis tetap mudah ditelusuri. Routes menangani HTTP dan validasi, service memiliki transaksi, dan repository menyimpan SQL parameterized. PostgreSQL menjaga constraint dan konkurensi. Semua langkah terkait, termasuk ledger stok, commit atau rollback bersama. Kode memakai guarded update dan unique constraint, dengan retry seluruh transaksi untuk error tertentu. Ini menggunakan READ COMMITTED, sehingga jaminannya berasal dari statement, lock, dan constraint yang eksplisit.",
+    "sources": "ARCHITECTURE.md bagian 1–5; src/app.js; src/db/tx.js; db/migrations/001_init.sql; src/modules/*/routes.js,service.js,repo.js.",
+    "extra": "withTransaction: tiga retry setelah upaya pertama, maksimal empat upaya. Tidak ada auth penuh atau payment gateway nyata. Diagram menghilangkan modul command karena di luar fokus deck."
+  },
+  {
+    "slide": 7,
+    "secs": 55,
+    "narration": "Alur pertama adalah verifikasi serial. Unit memiliki lifecycle dari produksi sampai verifikasi konsumen, dengan riwayat status dan perubahan compare-and-set. Pada unit SOLD tanpa anomali, satu request pertama menghasilkan AUTHENTIC dan mengubah status menjadi CONSUMER_VERIFIED. Scan berikutnya menghasilkan ALREADY_VERIFIED. Unit yang belum terjual belum dapat diklaim. Evaluasi anomali juga diserialkan dengan lock unit agar request paralel melihat riwayat yang konsisten. Tes mencakup sepuluh verifikasi paralel dengan tepat satu pemenang, impossible travel, dan penyebaran perangkat. Tangkapan ini berasal dari prototype aktual. Namun AUTHENTIC merupakan hasil aturan prototype, bukan jaminan keaslian fisik, dan loyaltyEligible belum membuktikan pembeli sah atau pemberian poin.",
+    "sources": "src/modules/serial/service.js verifySerial/claimUnit/anomalyReasons; src/modules/serial/repo.js transitionUnit/scanContext; tests/serial.test.js; tangkapan aktual tmp/presentation-build/evidence.json.",
+    "extra": "Pengecualian lifecycle own channel: IN_WAREHOUSE ke SOLD dengan actor pos:. Detail ada di appendix."
+  },
+  {
+    "slide": 8,
+    "secs": 75,
+    "narration": "Alur kedua menguji perebutan stok secara nyata. Dalam skenario ini, stok awal satu dan sepuluh request HTTP dimulai secara paralel. Hasilnya satu order berhasil dan sembilan menerima OUT_OF_STOCK. Available menjadi nol dan reserved menjadi satu. Mekanisme utamanya ada pada SQL di bawah: syarat stok dan pengurangan terjadi pada statement yang sama. Ketika request lain menunggu row lock, PostgreSQL memeriksa kembali syarat terhadap nilai terbaru. Service mengecek rowCount dan mencatat movement hanya setelah update berhasil. Constraint nonnegatif menjadi pertahanan tambahan. Tes juga memeriksa reserved terhadap order aktif dan saldo terhadap ledger. Idempotensi order menggunakan unique key database. Karena itu, pengiriman ulang request yang sama dan sepuluh order berbeda memiliki aturan yang berbeda. Bukti ini berasal dari tes dan demo paralel, bukan collection Postman yang berurutan.",
+    "sources": "src/modules/inventory/repo.js stockStatements/moveStock; src/modules/inventory/service.js; tests/inventory.concurrency.test.js; tests/helpers.js assertInventoryConsistent; web/simulations.js runRace; tangkapan aktual evidence.json.",
+    "extra": "Jelaskan guard available >= qty dan rowCount. Jangan mengklaim semua overselling offline hilang: jaminan reservasi ini untuk state server yang sama."
+  },
+  {
+    "slide": 9,
+    "secs": 65,
+    "narration": "Alur ketiga adalah endpoint sync POS. Setiap transaksi memakai deviceId dan clientTxnId yang stabil. Insert pertama memperoleh hak proses melalui unique constraint. Request berulang membaca hasil yang tersimpan tanpa mengulang efek stok atau status serial. Dalam demo, pengiriman pertama ACCEPTED, kedua DUPLICATE, dan stok turun sekali. Setiap transaksi dalam batch memiliki transaksi database sendiri, sehingga penolakan satu transaksi tidak membatalkan tetangganya. Saat stok berkonflik, prototype membatalkan order pending sebelum paid, lalu yang terbaru lebih dulu. Seluruh item reservasi order yang dibatalkan dilepas agar invariant tetap terjaga. Order paid mendapat flag refund, belum transfer uang. Jika tetap ada shortfall, sistem mencatat discrepancy tanpa membuat stok negatif. Ini adalah rekonsiliasi server, sementara aplikasi kasir offline masih rancangan.",
+    "sources": "src/modules/pos-sync/service.js applyPhysicalSale/reconcileStock; src/modules/pos-sync/repo.js claimTransaction/saveResult; tests/pos-sync.test.js; tangkapan aktual evidence.json.",
+    "extra": "UNIQUE menjamin efek committed idempoten, bukan pengiriman jaringan exactly once. Payload valid berbeda pada key sama saat ini replay hasil awal."
+  },
+  {
+    "slide": 10,
+    "secs": 40,
+    "narration": "Kesimpulannya, product defense mencakup empat masalah bisnis, sementara kode membuktikan tiga alur inti yang diminta assignment. Pada commit yang diperiksa, dua ratus tes lulus di PostgreSQL lokal, termasuk request HTTP paralel dan pemeriksaan konsistensi inventory. Hasil ini membuktikan skenario yang diuji, belum kesiapan produksi menyeluruh. Prioritas berikutnya adalah memvalidasi bukti kepemilikan, data marketing, ketahanan klien offline, serta pemulihan pelanggan. Detail schema, SQL, dan demo sudah saya siapkan untuk tanya jawab.",
+    "sources": "npm test 3 Desember 2026, commit 17cddd3; tmp/pdfs/assignment-review/test-results.log; tests/inventory.concurrency.test.js; tests/serial.test.js; tests/pos-sync.test.js; PRODUCT_DEFENSE.md batas per kasus.",
+    "extra": "Akhiri presentasi utama di sini. Total alokasi 9:15. Empat slide berikut hanya appendix."
+  },
+  {
+    "slide": 11,
+    "secs": 0,
+    "narration": "Model ini memisahkan identitas unit dari akuntansi kuantitas. Hubungan kemasan menyediakan trace, sementara inventory dan movement mengelola saldo per SKU dan lokasi. Order memiliki items serta payments. POS menyimpan payload dan snapshot hasil sendiri. D2C fulfillment bekerja pada kuantitas, belum mengikat serial tertentu. Lifecycle lengkap: PRODUCED, IN_WAREHOUSE, DISTRIBUTED, SOLD, CONSUMER_VERIFIED. Jalur own channel dapat langsung IN_WAREHOUSE ke SOLD dengan actor pos:.",
+    "sources": "db/migrations/001_init.sql; ARCHITECTURE.md bagian 3, 6, 8; src/modules/serial/stateMachine.js.",
+    "extra": "Diagram adalah subset konseptual schema, bukan ERD lengkap. Rantai kemasan dilihat dari batch ke unit; trace berlawanan arah."
+  },
+  {
+    "slide": 12,
+    "secs": 0,
+    "narration": "SQL pertama disalin dari guard reservasi aktual. SQL kedua dipersingkat pada daftar kolom dan values, tetapi conflict target serta perilakunya sama dengan kode. Pemeriksaan rowCount menentukan keberhasilan. Inventory dikunci terurut berdasarkan SKU dan lokasi. POS rollback savepoint sebelum jalur konflik mengambil lock order, sehingga tidak membalik urutan lock. Guard, constraint, dan transaksi bekerja bersama; retry bukan pengganti desain lock.",
+    "sources": "src/modules/inventory/repo.js; src/modules/pos-sync/repo.js; src/modules/pos-sync/service.js; src/db/tx.js; ARCHITECTURE.md bagian 4–7.",
+    "extra": "Maksimal tiga retry setelah upaya pertama. Tidak ada klaim SERIALIZABLE: isolation default READ COMMITTED."
+  },
+  {
+    "slide": 13,
+    "secs": 0,
+    "narration": "Distribusi juga mengukur median dan p95 waktu identifikasi asal serta kelengkapan perpindahan. Loyalty memisahkan klaim pending dan sengketa. Marketing menamai hasil sesuai sumber: sell-out jika data sell-out layak, atau klaim tervalidasi jika hanya itu yang tersedia. Margin inkremental dihitung hanya jika input dapat dipercaya. POS memantau umur antrean, shortfall, order terdampak, dan waktu refund selesai. Target integritas nol efek ganda berbeda dari target bisnis berbasis baseline.",
+    "sources": "PRODUCT_DEFENSE.md bagian Metrik Bisnis dan tabel metrik setiap kasus.",
+    "extra": "Semua merupakan metrik yang diusulkan, belum dashboard produksi atau hasil pilot. Denominator memakai cohort yang konsisten."
+  },
+  {
+    "slide": 14,
+    "secs": 0,
+    "narration": "Gunakan database demo lokal terpisah dari _test untuk demonstrasi manual. Ikuti README untuk setup. Fixture browser SKU-DEMO-001 ada di DEMO_RACE dan DEMO_POS. Race harus dimulai available satu, reserved nol, quarantine nol. Setelah race, gunakan tombol cancel agar dapat diulang; seed tidak mereset saldo terpakai. Untuk serial, jual satu unit DEMO_POS lalu verify dua kali. Untuk POS, gunakan payload serta clientTxnId yang sama; jangan membuat ID baru saat retry. Capture cadangan tersedia pada slide 7, 8, 9. Untuk bukti konkurensi gunakan npm test, sebab Postman collection berurutan.",
+    "sources": "README.md; docs/API.md; docs/postman/README.md; web/simulations.js; tests/databaseGuard.js; tests/web.test.js.",
+    "extra": "Jangan reset atau truncate database demo saat presentasi. Semua capture deck dibuat di database _test yang diverifikasi sebelum fixture ditulis. Tidak ada kredensial dalam deck."
+  }
+]

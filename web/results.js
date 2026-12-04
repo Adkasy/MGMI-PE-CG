@@ -61,14 +61,17 @@ export function showMessage(id, value, error = false) {
     node('p', typeof value === 'string' ? value : value.message));
 }
 
-export function renderVerify(data) {
-  const summary = reset('verify', data);
+function renderSerialResult(kind, data, includeEligibility = false) {
+  const summary = reset(kind, data);
   summary.append(badge(data.result), fields([
-    ['Kelayakan klaim', data.loyaltyEligible ? 'Ya' : 'Tidak'],
+    ...(includeEligibility ? [['Kelayakan klaim', data.loyaltyEligible ? 'Ya' : 'Tidak']] : []),
     ...(data.product ? [['Produk', data.product.name], ['SKU', data.product.sku]] : []),
     ['Alasan anomali', data.reasons?.length ? data.reasons.join(', ') : 'Tidak ada'],
   ]));
 }
+
+export function renderCheck(data) { renderSerialResult('check', data); }
+export function renderClaim(data) { renderSerialResult('claim', data, true); }
 
 export function renderRace(data) {
   const summary = reset('race', data);

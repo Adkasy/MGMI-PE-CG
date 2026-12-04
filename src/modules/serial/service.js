@@ -133,28 +133,63 @@ function anomalyReasons(input, context) {
   return reasons;
 }
 
-async function claimUnit(client, unit, input) {
-  if (unit.status === 'CONSUMER_VERIFIED') return 'ALREADY_VERIFIED';
+async function claimUnit(client, unit, input, labels = {}) {
+  const claimed = labels.claimed ?? 'AUTHENTIC';
+  const alreadyClaimed = labels.alreadyClaimed ?? 'ALREADY_VERIFIED';
+  if (unit.status === 'CONSUMER_VERIFIED') return alreadyClaimed;
   if (unit.status !== 'SOLD') return 'NOT_YET_SOLD';
   const changed = await repo.transitionUnit(client, unit, 'CONSUMER_VERIFIED', {
     actor: `consumer:${input.deviceId ?? 'anonymous'}`, deviceId: input.deviceId,
   });
-  return changed ? 'AUTHENTIC' : 'ALREADY_VERIFIED';
+  return changed ? claimed : alreadyClaimed;
+}
+
+async function prepareScan(client, input) {
+  const unit = await repo.getUnit(client, input.serial, true);
+  const context = unit ? await repo.scanContext(client, unit.id, config.ANOMALY_DEVICE_WINDOW_HOURS) : null;
+  const reasons = unit ? anomalyReasons(input, context) : [];
+  const region = input.region ?? (input.lat !== undefined ? nearestRegion(input.lat, input.lng) : null);
+  const locationSource = input.locationSource ?? (input.region ? 'DECLARED' : input.lat !== undefined ? 'GPS' : null);
+  return { unit, context, reasons, region, locationSource };
+}
+
+function scanResponse(input, prepared, result, extra = {}) {
+  return { serial: input.serial, result, ...extra, reasons: prepared.reasons,
+    ...(prepared.unit ? { product: { sku: prepared.unit.sku, name: prepared.unit.productName } } : {}) };
+}
+
+async function recordConsumerScan(client, input, prepared, result) {
+  await repo.insertScan(client, { ...input, unitId: prepared.unit?.id, source: 'CONSUMER', result,
+    reasons: prepared.reasons, region: prepared.region, locationSource: prepared.locationSource,
+    now: prepared.context?.now });
+}
+
+export async function checkSerial(input) {
+  return withTransaction(async (client) => {
+    const prepared = await prepareScan(client, input);
+    const result = !prepared.unit ? 'UNKNOWN' : prepared.reasons.length ? 'SUSPICIOUS' : 'REGISTERED';
+    await recordConsumerScan(client, input, prepared, result);
+    return scanResponse(input, prepared, result);
+  });
+}
+
+export async function claimSerial(input) {
+  return withTransaction(async (client) => {
+    const prepared = await prepareScan(client, input);
+    const result = !prepared.unit ? 'UNKNOWN' : prepared.reasons.length ? 'SUSPICIOUS' :
+      await claimUnit(client, prepared.unit, input, { claimed: 'CLAIMED', alreadyClaimed: 'ALREADY_CLAIMED' });
+    await recordConsumerScan(client, input, prepared, result);
+    return scanResponse(input, prepared, result, { loyaltyEligible: result === 'CLAIMED' });
+  });
 }
 
 export async function verifySerial(input) {
   return withTransaction(async (client) => {
     // Serialize scan evaluation as well as CAS, so concurrent devices cannot miss one another.
-    const unit = await repo.getUnit(client, input.serial, true);
-    const context = unit ? await repo.scanContext(client, unit.id, config.ANOMALY_DEVICE_WINDOW_HOURS) : null;
-    const reasons = unit ? anomalyReasons(input, context) : [];
-    const result = !unit ? 'UNKNOWN' : reasons.length ? 'SUSPICIOUS' : await claimUnit(client, unit, input);
-    const region = input.region ?? (input.lat !== undefined ? nearestRegion(input.lat, input.lng) : null);
-    const locationSource = input.locationSource ?? (input.region ? 'DECLARED' : input.lat !== undefined ? 'GPS' : null);
-    await repo.insertScan(client, { ...input, unitId: unit?.id, source: 'CONSUMER', result, reasons,
-      region, locationSource, now: context?.now });
-    return { serial: input.serial, result, loyaltyEligible: result === 'AUTHENTIC', reasons,
-      ...(unit ? { product: { sku: unit.sku, name: unit.productName } } : {}) };
+    const prepared = await prepareScan(client, input);
+    const result = !prepared.unit ? 'UNKNOWN' : prepared.reasons.length ? 'SUSPICIOUS' : await claimUnit(client, prepared.unit, input);
+    await recordConsumerScan(client, input, prepared, result);
+    return scanResponse(input, prepared, result, { loyaltyEligible: result === 'AUTHENTIC' });
   });
 }
 

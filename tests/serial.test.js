@@ -29,6 +29,8 @@ const batchInput = (extra = {}) => ({ sku: 'A', batchCode: randomUUID(), quantit
 const receive = (id, locationCode = 'CENTRAL_WH') => request(`/batches/${id}/receive`, { locationCode });
 const ship = (code) => request(`/pallets/${code}/ship`, { distributorId });
 const transition = (serial, to = 'SOLD', actor = 'admin') => request(`/units/${serial}/transition`, { to, actor });
+const check = (serial, extra = {}) => request('/serials/check', { serial, ...extra });
+const claim = (serial, extra = {}) => request('/serials/claim', { serial, ...extra });
 const verify = (serial, extra = {}) => request('/serials/verify', { serial, ...extra });
 const trace = async (serial) => (await request(`/serials/${serial}/trace`)).body;
 const inventory = async () => (await request('/inventory/A')).body.locations[0];
@@ -44,6 +46,46 @@ async function fixture(status = 'PRODUCED', quantity = 1) {
   if (status === 'CONSUMER_VERIFIED') expect((await verify(serial)).body.result).toBe('AUTHENTIC');
   return { ...batch, serial };
 }
+
+test.each(['PRODUCED', 'IN_WAREHOUSE', 'DISTRIBUTED'])('Layer 1 check %s is read-only and registered', async (status) => {
+  const { serial } = await fixture(status);
+  expect((await check(serial)).body).toMatchObject({ result: 'REGISTERED', reasons: [] });
+  expect((await trace(serial)).status).toBe(status);
+});
+
+test('Layer 1 check does not claim a SOLD unit; Layer 2 claims it once', async () => {
+  const { serial } = await fixture('SOLD');
+  expect((await check(serial)).body).toMatchObject({ result: 'REGISTERED' });
+  expect((await trace(serial)).status).toBe('SOLD');
+  expect((await claim(serial)).body).toMatchObject({ result: 'CLAIMED', loyaltyEligible: true });
+  expect((await claim(serial)).body).toMatchObject({ result: 'ALREADY_CLAIMED', loyaltyEligible: false });
+  expect((await trace(serial)).status).toBe('CONSUMER_VERIFIED');
+});
+
+test('Layer 2 claim before sale is not eligible', async () => {
+  const { serial } = await fixture('DISTRIBUTED');
+  expect((await claim(serial)).body).toMatchObject({ result: 'NOT_YET_SOLD', loyaltyEligible: false });
+  expect((await trace(serial)).status).toBe('DISTRIBUTED');
+});
+
+test('parallel Layer 2 claims have one winner', async () => {
+  const { serial } = await fixture('SOLD');
+  const results = await Promise.all(Array.from({ length: 10 }, () => claim(serial, { deviceId: 'claim-device' })));
+  expect(results.filter((r) => r.body.result === 'CLAIMED')).toHaveLength(1);
+  expect(results.filter((r) => r.body.result === 'ALREADY_CLAIMED')).toHaveLength(9);
+  expect((await trace(serial)).history.filter((event) => event.toStatus === 'CONSUMER_VERIFIED')).toHaveLength(1);
+});
+
+test('suspicious Layer 2 claim does not change lifecycle', async () => {
+  const { serial } = await fixture('DISTRIBUTED');
+  await check(serial, { lat: -6.2088, lng: 106.8456 });
+  await ageScans(5);
+  await transition(serial);
+  expect((await claim(serial, { lat: -7.2575, lng: 112.7521 })).body).toMatchObject({
+    result: 'SUSPICIOUS', loyaltyEligible: false, reasons: ['IMPOSSIBLE_TRAVEL'],
+  });
+  expect((await trace(serial)).status).toBe('SOLD');
+});
 
 test('full API lifecycle records every status and traces the packaging/distributor chain', async () => {
   const batch = await fixture('SOLD');

@@ -1,6 +1,6 @@
 # MGMI Postman walkthrough
 
-The collection covers all **21 endpoints** in the [API reference](../API.md), using **41 requests** including setup, replay, and stock checks.
+The collection covers all **22 current walkthrough endpoints** in the [API reference](../API.md); the deprecated `/serials/verify` compatibility alias is documented but intentionally omitted. It uses **40 requests** including setup, replay, and stock checks.
 
 Use the [repository quick start](../../README.md) first: configure PostgreSQL and `.env`, install, migrate, run tests, seed, and start the API.
 
@@ -18,7 +18,7 @@ The health request initializes fresh identifiers for each full run. To replay a 
 | Folder | Expected result |
 | --- | --- |
 | Start here | Health 200; new run identifiers |
-| Serial authenticity | One-unit batch receipt, `NOT_YET_SOLD`, POS sale, `AUTHENTIC`, then `ALREADY_VERIFIED`; trace shows the claim |
+| Serial authenticity | One-unit batch receipt, Layer 1 `REGISTERED`, POS sale, Layer 2 `CLAIMED`; trace shows the claim |
 | Order, payment, fulfillment | New order 201, replay 200 with the same ID, exact payment, fulfillment; available decreases by one and reserved returns to its baseline |
 | Offline POS replay | First submission `ACCEPTED`, second `DUPLICATE` with the same saved result; available decreases only once |
 | Stock holds, cancellation, and expiry | Create separate HUB_SBY stock, quarantine and release one unit, reserve and cancel an unpaid order, then invoke the expiry job |

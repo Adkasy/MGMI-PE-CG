@@ -71,7 +71,7 @@ Open [the browser demo](http://localhost:3000) or import the [Postman collection
 | Compete for the last unit | Fire ten simultaneous orders; cancel the winner before repeating | One `201`, nine `409 OUT_OF_STOCK`; available 0, reserved 1 |
 | Replay an offline sale | Send the same POS batch twice | `ACCEPTED`, then `DUPLICATE`; stock decreases once |
 
-Load the operational tables to inspect stock, days of inventory, and distribution signals. For API-only review, follow the numbered [Postman walkthrough](docs/postman/README.md): its 41 requests cover all 21 endpoints and chain response IDs automatically, including order/payment/fulfillment, quarantine, cancellation, distributor shipment, and test-buy.
+Load the operational tables to inspect stock, days of inventory, and distribution signals. For API-only review, follow the numbered [Postman walkthrough](docs/postman/README.md): its 40 requests cover the 22 current walkthrough endpoints and chain response IDs automatically, including the two-layer serial check/claim, order/payment/fulfillment, quarantine, cancellation, distributor shipment, and test-buy.
 
 For browser serial selection, expand **Data Serial Demo**, paste only the `{"demoSerials": [...]}` JSON block printed by `npm run seed`, and click **Baca Data Serial**. Each entry contains `location_code` and `serial`. **Gunakan Serial** is available only for DEMO_POS and fills both the verification and POS inputs without sending a request. Select **Siapkan transaksi baru** before replacing a serial in an existing POS replay. Pasted data stays in page memory and does not represent current unit status; other locations are displayed for reference only.
 
@@ -83,7 +83,7 @@ Seed creates the main product with 60 available units at CENTRAL_WH and 10 at ST
 
 ## Access and prototype limits
 
-If `API_KEY` is configured, enter it in the browser or Postman environment; protected requests use `x-api-key`. Health, consumer verification, and existing static assets remain public. The browser key stays only in page memory and is cleared on reload. Do not commit populated environments or credentials.
+If `API_KEY` is configured, enter it in the browser or Postman environment; protected requests use `x-api-key`. Health, the public serial check/claim flows, the deprecated verify alias, and existing static assets remain public. The browser key stays only in page memory and is cleared on reload. Do not commit populated environments or credentials.
 
 - No production authentication, payment gateway, executed refunds, loyalty ledger, or offline cashier application. Refund and loyalty fields indicate eligibility or required action only.
 - Physical POS sales take precedence over online reservations; shortages and serial issues are recorded for reconciliation without negative stock.
