@@ -48,6 +48,12 @@ section { border-color: #dbe5e9; border-radius: 18px; box-shadow: 0 5px 22px #17
 .panels > section { display: grid; grid-template-rows: subgrid; grid-row: span 8; border-top: 4px solid #287e78; }
 .panels > section:nth-child(2) { border-top-color: #4f66ad; }
 .panels > section:nth-child(3) { border-top-color: #ba8436; }
+.anti-counterfeit { border-top-color: #287e78 !important; }
+.anti-counterfeit .anti-layer { border-top: 1px solid #e1e9ed; padding-top: 16px; margin-top: 16px; }
+.anti-counterfeit .anti-layer h3 { margin: 0 0 10px; }
+.anti-counterfeit .anti-layer .eyebrow { margin-bottom: 6px; }
+.anti-counterfeit .anti-layer form { display: block; }
+.anti-counterfeit .anti-layer form label { margin-bottom: 14px; }
 .panels > section > .eyebrow, .panels > section > h2, .panels > section > p { margin: 0; }
 .panels > section > p:not(.eyebrow) { color: #526773; }
 .panels form { display: grid; grid-template-rows: subgrid; grid-row: span 3; margin: 0; }

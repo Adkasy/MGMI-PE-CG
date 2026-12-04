@@ -39,13 +39,16 @@
 				<div id="seed-list"></div>
 			</details>
 			<div class="panels">
-				<section aria-labelledby="verify-title">
+				<section class="anti-counterfeit" aria-labelledby="verify-title">
 					<p class="eyebrow">01 / ANTI-COUNTERFEIT</p>
-					<h2 id="verify-title">Verifikasi Serial</h2>
+					<h2 id="verify-title">Verifikasi Serial — 2 Layer</h2>
 					<p>
-						Masukkan serial dari seed. Produk yang sudah terjual hanya bisa diklaim sekali.
+						Layer 1 mengecek serial. Layer 2 mensimulasikan claim dengan serial yang sama.
 					</p>
-					<form id="verify-form">
+					<div class="anti-layer">
+						<p class="eyebrow">LAYER 1 / CEK PRODUK</p>
+						<h3>Cek apakah serial terdaftar</h3>
+						<form id="check-form">
 						<label
 							>Serial<input
 								id="serial"
@@ -65,15 +68,33 @@
 								<option>MAKASSAR</option>
 							</select></label
 						>
-						<button>Verifikasi Serial</button>
-					</form>
-					<div id="verify-result-summary" class="result-summary" role="status" aria-live="polite">Belum ada scan.</div>
-					<div class="panel-details">
-						<details class="result-detail"><summary>Detail</summary><div id="verify-result-extra"></div><details class="raw-json"><summary>JSON mentah</summary><pre id="verify-result">
+							<button>Cek Serial</button>
+						</form>
+						<div id="check-result-summary" class="result-summary" role="status" aria-live="polite">Belum ada pengecekan.</div>
+						<div class="panel-details">
+							<details class="result-detail"><summary>Detail</summary><div id="check-result-extra"></div><details class="raw-json"><summary>JSON mentah</summary><pre id="check-result">
 Belum ada scan.</pre></details></details>
-						<p class="note">
-							Kelayakan klaim tidak menerbitkan poin loyalty.
-						</p>
+						</div>
+					</div>
+					<div class="anti-layer">
+						<p class="eyebrow">LAYER 2 / CONSUMER CLAIM</p>
+						<h3>Klaim manfaat</h3>
+						<p class="note">Prototype memakai serial sebagai kode klaim. Production memakai kode rahasia sekali pakai dari dalam atau balik segel kemasan.</p>
+						<form id="claim-form">
+							<label
+								>Kode klaim prototype<input
+									id="claim-serial"
+									required
+									placeholder="Serial dari Layer 1"
+									autocomplete="off"
+								/></label>
+							<button id="claim-button" disabled>Klaim</button>
+						</form>
+						<div id="claim-result-summary" class="result-summary" role="status" aria-live="polite">Lakukan Layer 1 terlebih dahulu.</div>
+						<div class="panel-details">
+							<details class="result-detail"><summary>Detail</summary><div id="claim-result-extra"></div><details class="raw-json"><summary>JSON mentah</summary><pre id="claim-result">Belum ada claim.</pre></details></details>
+							<p class="note">Kelayakan claim belum menerbitkan poin loyalty sungguhan.</p>
+						</div>
 					</div>
 				</section>
 				<section aria-labelledby="race-title">

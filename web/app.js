@@ -1,12 +1,13 @@
 import { request, requireSuccess } from './api.js';
 import { runRace, runPos, createPosBatch, stock, demoSku } from './simulations.js';
 import { parseSeedSerials, fillSeedSerial } from './presentation.js';
-import { showMessage as show, renderVerify, renderRace as showRace, renderPos, renderSeedList } from './results.js';
+import { showMessage as show, renderCheck, renderClaim, renderRace as showRace, renderPos, renderSeedList } from './results.js';
 
 const element = (id) => document.getElementById(id);
 const api = (path, options = {}) => request(path, { ...options, apiKey: element('api-key').value.trim() });
 let winningOrder;
 let posBatch;
+let checkedSerial;
 
 async function busy(formId, resultId, action) {
   const form = element(formId);
@@ -23,15 +24,32 @@ async function busy(formId, resultId, action) {
   }
 }
 
-element('verify-form').addEventListener('submit', (event) => {
+element('check-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  void busy('verify-form', 'verify-result', async () => {
+  void busy('check-form', 'check-result', async () => {
     const region = element('region').value;
-    const result = requireSuccess(await request('/serials/verify', { body: {
+    const result = requireSuccess(await request('/serials/check', { body: {
       serial: element('serial').value, deviceId: 'browser-demo-consumer',
       ...(region ? { region, locationSource: 'DECLARED' } : {}),
     } }));
-    renderVerify(result);
+    checkedSerial = element('serial').value.trim();
+    element('claim-serial').value = checkedSerial;
+    element('claim-button').disabled = result.result !== 'REGISTERED';
+    renderCheck(result);
+  });
+});
+
+element('claim-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  void busy('claim-form', 'claim-result', async () => {
+    const serial = element('claim-serial').value;
+    const result = requireSuccess(await request('/serials/claim', { body: {
+      serial, deviceId: 'browser-demo-consumer',
+    } }));
+    if (checkedSerial && serial.trim().toUpperCase() === checkedSerial.trim().toUpperCase()) {
+      element('claim-button').disabled = result.result === 'CLAIMED' || result.result === 'ALREADY_CLAIMED';
+    }
+    renderClaim(result);
   });
 });
 
@@ -104,7 +122,10 @@ element('new-pos').addEventListener('click', () => {
 function selectSeedSerial(serial) {
   try {
     fillSeedSerial(serial, element('serial'), element('pos-serial'));
-    show('seed-status', 'Serial diisi pada form verifikasi dan POS. Belum ada request dikirim.');
+    element('claim-serial').value = serial;
+    element('claim-button').disabled = true;
+    checkedSerial = undefined;
+    show('seed-status', 'Serial diisi pada form cek, claim, dan POS. Belum ada request dikirim.');
   } catch (error) { show('seed-status', error.message, true); }
 }
 

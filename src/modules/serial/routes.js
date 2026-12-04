@@ -17,6 +17,12 @@ serialRouter.post('/pallets/:code/ship', asyncHandler(async (req, res) => {
 serialRouter.post('/units/:serial/transition', asyncHandler(async (req, res) => {
   res.json(await service.transitionUnit(validate(schemas.serialSchema, req.params.serial), validate(schemas.transitionSchema, req.body)));
 }));
+serialRouter.post('/serials/check', asyncHandler(async (req, res) => {
+  res.json(await service.checkSerial(validate(schemas.verifySchema, req.body)));
+}));
+serialRouter.post('/serials/claim', asyncHandler(async (req, res) => {
+  res.json(await service.claimSerial(validate(schemas.verifySchema, req.body)));
+}));
 serialRouter.post('/serials/verify', asyncHandler(async (req, res) => {
   res.json(await service.verifySerial(validate(schemas.verifySchema, req.body)));
 }));

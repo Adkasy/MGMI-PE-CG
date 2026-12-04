@@ -18,7 +18,7 @@ test('health returns 200 without an API key', async () => {
   expect(await response.json()).toEqual({ status: 'ok' });
 });
 
-test('API key protects routes and preserves the public verify exception', async () => {
+test('API key protects routes and preserves the public serial flow exceptions', async () => {
   running = await startServer(createApp({ apiKey: 'test-secret' }));
   const denied = await fetch(`${running.url}/private`);
   expect(denied.status).toBe(401);
@@ -32,6 +32,12 @@ test('API key protects routes and preserves the public verify exception', async 
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ serial: 'missing' }),
   });
   expect(verified.status).toBe(200);
+  expect((await fetch(`${running.url}/serials/check`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ serial: 'unknown' }),
+  })).status).toBe(200);
+  expect((await fetch(`${running.url}/serials/claim`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ serial: 'unknown' }),
+  })).status).toBe(200);
   expect((await verified.json()).result).toBe('UNKNOWN');
   expect((await fetch(`${running.url}/serials/missing/trace`)).status).toBe(401);
   expect((await fetch(`${running.url}/serials/verify`)).status).toBe(401);

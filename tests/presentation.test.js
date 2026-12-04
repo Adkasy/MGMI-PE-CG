@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { parseSeedSerials, fillSeedSerial, jsonTokens, statusTone } from '../web/presentation.js';
-import { renderPos, renderVerify, renderRace, renderSeedList } from '../web/results.js';
+import { renderPos, renderCheck, renderClaim, renderRace, renderSeedList } from '../web/results.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -97,11 +97,13 @@ test('partial POS errors retain completed submissions and leave missing stock un
   expect(get('pos-result-summary').textContent).toContain('NOT_FOUND: Store missing');
 });
 
-test('verification and race render labeled facts without hiding errors or interpreting conflicts as successes', () => {
+test('check, claim and race render labeled facts without hiding errors or interpreting conflicts as successes', () => {
   const get = mountResults();
-  renderVerify({ result: 'SUSPICIOUS', loyaltyEligible: false, product: { name: '<b>Literal product</b>', sku: 'SKU-1' }, reasons: ['DEVICE_SPREAD'] });
-  expect(get('verify-result-summary').textContent).toContain('<b>Literal product</b>');
-  expect(get('verify-result-summary').textContent).toContain('DEVICE_SPREAD');
+  renderCheck({ result: 'SUSPICIOUS', product: { name: '<b>Literal product</b>', sku: 'SKU-1' }, reasons: ['DEVICE_SPREAD'] });
+  expect(get('check-result-summary').textContent).toContain('<b>Literal product</b>');
+  expect(get('check-result-summary').textContent).toContain('DEVICE_SPREAD');
+  renderClaim({ result: 'CLAIMED', loyaltyEligible: true, product: { name: 'Demo', sku: 'SKU-1' }, reasons: [] });
+  expect(get('claim-result-summary').textContent).toContain('Kelayakan klaimYa');
   renderRace({ before, success: 1, failed: 9, requests: [{ http: 201, orderId: 'winner' }, { http: 409, error: 'OUT_OF_STOCK' }], stockReadError: 'Stock unavailable' });
   expect(get('race-result-summary').textContent).toContain('Berhasil1Gagal9');
   expect(get('race-result-summary').textContent).toContain('Stock unavailable');

@@ -53,7 +53,7 @@ Each endpoint table separates four questions:
 
 Settings are centralized and overridable by environment variables. Invalid environment values fail at startup. Keep the defaults to reproduce the PRD acceptance cases.
 
-When `API_KEY` is set, send it as `x-api-key`. `GET /health`, `POST /serials/verify`, and existing static files from web/ are public exceptions. All other API endpoints still require the key. Static files are mounted before the key middleware; missing assets fall through to normal API/error handling.
+When `API_KEY` is set, send it as `x-api-key`. `GET /health`, `POST /serials/check`, `POST /serials/claim`, the deprecated `POST /serials/verify`, and existing static files from web/ are public exceptions. All other API endpoints still require the key. Static files are mounted before the key middleware; missing assets fall through to normal API/error handling.
 
 ## Migrations and tests
 
@@ -134,7 +134,9 @@ Expiry is lazy when creating orders and when attempting a late payment; the job 
 | `POST /batches/:id/receive` | Record that a batch has arrived at an owned location and add it to available stock. | URL: the batch ID. Body: `{ locationCode }`. | Receipt summary. All units move PRODUCED to IN_WAREHOUSE with location and history; stock and its ledger entry commit together. A second receipt returns 409 ALREADY_RECEIVED. |
 | `POST /pallets/:code/ship` | Record a pallet shipment to a distributor and deduct its stock from the origin location. | URL: the pallet code. Body: `{ distributorId }`. | Shipment summary; distributor allocation and history are recorded. Units move IN_WAREHOUSE to DISTRIBUTED. All units must share one origin location with enough available stock. Repeating shipment returns 409. |
 | `POST /units/:serial/transition` | Administratively record an allowed status change for one unit. | URL: the unit serial. Body: `{ to, actor, note? }`. | Updated serial/status and a history entry. This changes unit status only; it does not deduct stock or record a POS transaction. Invalid transitions return 409 INVALID_TRANSITION. |
-| `POST /serials/verify` | Let a consumer check a serial, detect suspicious scan patterns, and attempt the first consumer verification. | Body: `{ serial, lat?, lng?, region?, locationSource?, deviceId? }`. Coordinates must be supplied together. No API key required. | Verification result, eligibility flag, reasons, and product when known. Records a scan. Only a non-suspicious SOLD unit can become CONSUMER_VERIFIED once. No loyalty points are issued. |
+| `POST /serials/check` | Public Layer 1 check that a serial is registered and whether the scan looks suspicious. | Body: `{ serial, lat?, lng?, region?, locationSource?, deviceId? }`. Coordinates must be supplied together. No API key required. | Returns `REGISTERED`, `UNKNOWN`, or `SUSPICIOUS`; records a scan but never changes the unit lifecycle or issues loyalty eligibility. |
+| `POST /serials/claim` | Prototype Layer 2 consumer claim. The serial is temporarily used as the claim input. | Body: `{ serial, lat?, lng?, region?, locationSource?, deviceId? }`. Coordinates must be supplied together. No API key required. | A non-suspicious SOLD unit returns `CLAIMED` once; replays return `ALREADY_CLAIMED`; units not yet sold return `NOT_YET_SOLD`. No loyalty points are issued. Production should replace serial input with a hidden one-time token. |
+| `POST /serials/verify` | Deprecated compatibility alias for the original combined check-and-claim behavior. | Body: `{ serial, lat?, lng?, region?, locationSource?, deviceId? }`. No API key required. | Preserves legacy results such as `AUTHENTIC`, `ALREADY_VERIFIED`, and `loyaltyEligible` for existing clients. New UI and Postman flows use `/serials/check` and `/serials/claim`. |
 | `GET /serials/:serial/trace` | Investigate where a unit came from and how its status changed. | URL: the unit serial. No body. | Unit details; batch, carton, pallet, distributor; full status history and the latest 20 scans. Distributor is null when not allocated. |
 | `POST /investigations/test-buy` | Record a purchased sample/listing as investigation evidence and compare its reported region with the allocated distributor region. | Body: `{ serial, foundRegion, marketplace, observedPriceIdr, listingUrl?, note? }`. | Trace plus `expectedRegion`, `foundRegion`, and `leakVerdict`: REGION_MISMATCH, NO_MISMATCH, or NOT_ALLOCATED. Saves a TEST_BUY scan; unit status does not change. A mismatch does not confirm wrongdoing. |
 
@@ -142,19 +144,19 @@ Expiry is lazy when creating orders and when attempting a late payment; the job 
 
 Run `npm run seed` after migration, then `npm run dev`. Seed prints example serials by their current status, a distributor ID, a pallet code, and curl commands. Fresh seed has IN_WAREHOUSE and DISTRIBUTED examples; it does not fabricate sales or consumer claims.
 
-Use a printed DISTRIBUTED serial as SERIAL below. Verification before sale returns NOT_YET_SOLD and cannot claim loyalty. The admin sale transition followed by verification returns AUTHENTIC once, then ALREADY_VERIFIED. These examples use POSIX shell quoting; add `-H 'x-api-key: YOUR_KEY'` to protected requests when configured.
+Use a printed DISTRIBUTED serial as SERIAL below. Layer 1 check returns REGISTERED and does not claim. The admin sale transition followed by Layer 2 claim returns CLAIMED once. These examples use POSIX shell quoting; add `-H 'x-api-key: YOUR_KEY'` to protected requests when configured.
 
 ```sh
-curl -X POST http://localhost:3000/serials/verify \
+curl -X POST http://localhost:3000/serials/check \
   -H 'Content-Type: application/json' -d '{"serial":"SERIAL"}'
 curl -X POST http://localhost:3000/units/SERIAL/transition \
   -H 'Content-Type: application/json' -d '{"to":"SOLD","actor":"admin","note":"Demo retail sale."}'
-curl -X POST http://localhost:3000/serials/verify \
+curl -X POST http://localhost:3000/serials/claim \
   -H 'Content-Type: application/json' -d '{"serial":"SERIAL","deviceId":"demo-consumer"}'
 curl http://localhost:3000/serials/SERIAL/trace
 ```
 
-Serials are normalized with trim/uppercase. Consumer verification returns only serial, result, loyaltyEligible, reasons and optional product; it never exposes internal status, packaging, or distributor. UNKNOWN serials are recorded with a null unit reference. Result priority is UNKNOWN, then SUSPICIOUS, then status: NOT_YET_SOLD, AUTHENTIC, ALREADY_VERIFIED. Only a successful SOLD -> CONSUMER_VERIFIED claim is loyalty eligible.
+Serials are normalized with trim/uppercase. Layer 1 returns serial, result, reasons, and optional product; it never exposes internal status, packaging, or distributor. UNKNOWN serials are recorded with a null unit reference. Layer 2 returns the same safe product context plus `loyaltyEligible`; only a successful SOLD -> CONSUMER_VERIFIED claim is eligible. The legacy verify alias preserves the original combined response.
 
 Scan evaluation and the claim run under the same unit lock and transaction. Impossible travel checks earlier coordinates against configured distance/speed thresholds (elapsed time has a one-minute floor). Device spread counts distinct devices over 24 hours including the current scan; three devices trigger SUSPICIOUS by default. Suspicious scans never claim. Region alone does not block verification; explicit region takes precedence over GPS-derived region and absent location is allowed. These are prototype heuristics, not proof of counterfeiting.
 

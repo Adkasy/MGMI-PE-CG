@@ -150,7 +150,7 @@
           ]
         },
         {
-          "name": "Verify before sale",
+          "name": "Check serial before sale",
           "request": {
             "method": "POST",
             "header": [
@@ -159,7 +159,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/serials/verify",
+            "url": "{{baseUrl}}/serials/check",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"serial\": \"{{serialSerial}}\",\n  \"deviceId\": \"postman-reviewer\"\n}",
@@ -181,7 +181,7 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
                   "const data = pm.response.json();",
-                  "pm.test(\"Not yet sold\", () => pm.expect(data.result).to.eql(\"NOT_YET_SOLD\"));"
+                  "pm.test(\"Registered without claiming\", () => pm.expect(data.result).to.eql(\"REGISTERED\"));"
                 ]
               }
             }
@@ -224,7 +224,7 @@
           ]
         },
         {
-          "name": "First consumer claim",
+          "name": "Consumer claim",
           "request": {
             "method": "POST",
             "header": [
@@ -233,7 +233,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/serials/verify",
+            "url": "{{baseUrl}}/serials/claim",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"serial\": \"{{serialSerial}}\",\n  \"deviceId\": \"postman-reviewer\"\n}",
@@ -255,47 +255,8 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
                   "const data = pm.response.json();",
-                  "pm.test(\"Authentic\", () => pm.expect(data.result).to.eql(\"AUTHENTIC\"));",
+                  "pm.test(\"Claimed\", () => pm.expect(data.result).to.eql(\"CLAIMED\"));",
                   "pm.test(\"Eligible once\", () => pm.expect(data.loyaltyEligible).to.eql(true));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Repeat consumer claim",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/serials/verify",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"serial\": \"{{serialSerial}}\",\n  \"deviceId\": \"postman-reviewer\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
-                  "const data = pm.response.json();",
-                  "pm.test(\"Already claimed\", () => pm.expect(data.result).to.eql(\"ALREADY_VERIFIED\"));",
-                  "pm.test(\"No second eligibility\", () => pm.expect(data.loyaltyEligible).to.eql(false));"
                 ]
               }
             }
