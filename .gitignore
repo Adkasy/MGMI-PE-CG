@@ -5,3 +5,8 @@ node_modules/
 coverage/
 *.log
 .tmp/
+
+# Generated presentation, PDF, and render artifacts stay local.
+output/
+tmp/
+docs/diagrams/presentation/
