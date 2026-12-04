@@ -105,18 +105,19 @@
 						<p class="eyebrow">LAYER 2 / CONSUMER CLAIM</p>
 						<h3>Klaim poin</h3>
 						<p class="note">
-							Prototype memakai serial sebagai kode klaim. Production memakai
-							kode rahasia sekali pakai dari dalam atau balik segel kemasan.
+							Pengecekan Layer 1 bersifat opsional. Prototype memakai serial sebagai
+							kode klaim; production memakai kode rahasia sekali pakai dari dalam atau
+							balik segel kemasan.
 						</p>
 						<form id="claim-form">
 							<label
 								>Kode klaim prototype<input
 									id="claim-serial"
 									required
-									placeholder="Serial dari Layer 1"
+									placeholder="Serial atau kode klaim"
 									autocomplete="off"
 							/></label>
-							<button id="claim-button" disabled>Klaim</button>
+							<button id="claim-button">Klaim</button>
 						</form>
 						<div
 							id="claim-result-summary"
@@ -124,7 +125,7 @@
 							role="status"
 							aria-live="polite"
 						>
-							Lakukan Layer 1 terlebih dahulu.
+							Masukkan serial untuk melakukan claim. Cek Layer 1 dapat dilewati.
 						</div>
 						<div class="panel-details">
 							<details class="result-detail">
